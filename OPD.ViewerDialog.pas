@@ -97,7 +97,7 @@ begin
 
   FMemo := TMemo.Create(Self); FMemo.Parent := Self; FMemo.SetBounds(12, 36, 656, 392);
   FMemo.Anchors := [akLeft, akTop, akRight, akBottom];
-  FMemo.ReadOnly := True; FMemo.ScrollBars := ssBoth; FMemo.WordWrap := False;
+  FMemo.ReadOnly := True; FMemo.ScrollBars := ssVertical; FMemo.WordWrap := True;   { long lines wrap }
   FMemo.Font.Name := 'Consolas'; FMemo.Font.Size := 10;
   FMemo.Text := AText;
   if ABad then

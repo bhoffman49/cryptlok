@@ -51,20 +51,29 @@ type
     Expired: Boolean;
     Disabled: Boolean;
     Curve: string;
+    Version: Integer;     { key packet version: 4 (GnuPG) or 6 (RFC 9580, Sequoia); 0 = not known (treated as 4) }
     UserIds: TArray<TUserIdInfo>;
     SubKeys: TArray<TSubKeyInfo>;
     function DisplayName: string;
     function DisplayEmail: string;
-    function ShortId: string;          { 0x + last 8 hex }
+    function ShortId: string;          { 0x + last 8 hex of the key ID (v6: first 8 hex of the fingerprint) }
     function AlgoName: string;
     function SizeText: string;         { 2048 or 2048/1024 style }
     function Description: string;      { "RSA key pair" ... }
     function TrustText: string;
     function IsVerified: Boolean;
-    { has a usable post-quantum (Kyber) encryption subkey }
+    { has a usable post-quantum (Kyber or ML-KEM) encryption subkey }
     function IsPostQuantum: Boolean;
-    { e.g. 'Kyber-768 + X25519' for the newest usable Kyber subkey, '' when there is none }
+    { e.g. 'Kyber-768 + X25519' (LibrePGP) or 'ML-KEM-1024 + X448' (RFC 9580) for the newest usable
+      post-quantum encryption subkey, '' when there is none }
     function PostQuantumText: string;
+    { 'RFC 9580' for a v6 key, 'LibrePGP' for a GnuPG Kyber key, '' when not post-quantum }
+    function PostQuantumStandard: string;
+    { True for an RFC 9580 (v6) key, which the Sequoia engine handles }
+    function IsV6: Boolean;
+    { post-quantum as a whole: an RFC 9580 key, or a key whose post-quantum part was made with it.  A classic key
+      that only gained a Kyber part later (Add Post-Quantum Key) is quantum-safe for encryption but not this. }
+    function IsPostQuantumKey: Boolean;
   end;
   TKeyInfoArray = TArray<TKeyInfo>;
 
@@ -72,6 +81,9 @@ const
   { post-quantum key types (LibrePGP hybrid Kyber, GnuPG 2.5+): primary (sign/certify) + encryption subkey }
   PQ_PRIMARY: array[Boolean] of string = ('ed25519', 'ed448');            { False = standard, True = strong }
   PQ_SUBKEY: array[Boolean] of string = ('ky768_cv25519', 'ky1024_cv448');
+  { RFC 9580 (v6) post-quantum keys made by Sequoia: the cipher suite names sq takes.  Standard = ML-DSA-65+Ed25519
+    signing with an ML-KEM-768+X25519 encryption subkey; strong = ML-DSA-87+Ed448 with ML-KEM-1024+X448. }
+  PQ6_SUITE: array[Boolean] of string = ('mldsa65-ed25519', 'mldsa87-ed448');
 
 type
 
@@ -324,6 +336,17 @@ function LocationFile: string;
 { The data folder in use: the one in location.ini, else the default. }
 function CryptLokDataFolder: string;
 function AlgoLabel(AAlgo: Integer): string;
+{ Key ID (16 hex) of a fingerprint: the last 16 hex of a v4 fingerprint (40 hex), the first 16 of a 64-hex one
+  (v5 LibrePGP keys from GnuPG, e.g. Ed448, and v6 RFC 9580 keys both start their key ID there). }
+function KeyIdOfFpr(const AFingerprint: string): string;
+{ True when the text is a 64-hex fingerprint.  That is a v6 (RFC 9580, Sequoia) key OR a v5 (LibrePGP) key that GnuPG
+  makes for Ed448: it does NOT tell which engine holds the key (TKeyInfo.Version / the engines' own lists do). }
+function IsLongFingerprint(const AFingerprint: string): Boolean;
+{ "0x" + 8 hex for showing a (sub)key: the end of a v4 key ID, the start of a v5/v6 fingerprint }
+function ShortKeyId(const AKeyId, AFingerprint: string): string;
+{ Puts "Version: ..." / "Comment: ..." lines under each "-----BEGIN PGP ...-----" line of armored data (see
+  IKeyEngine.SetArmorHeaders).  Empty AVersion and AComment = unchanged. }
+function AddArmorLines(const AArmor, AVersion, AComment: string): string;
 
 implementation
 
@@ -421,7 +444,55 @@ end;
 
 function TKeyInfo.ShortId: string;
 begin
-  Result := '0x' + Copy(KeyId, Length(KeyId) - 7, 8);
+  if IsLongFingerprint(Fingerprint) then
+    Result := '0x' + Copy(Fingerprint, 1, 8)
+  else
+    Result := '0x' + Copy(KeyId, Length(KeyId) - 7, 8);
+end;
+
+function TKeyInfo.IsV6: Boolean;
+begin
+  { only the Sequoia side sets Version 6; a 64-hex GnuPG key is v5 (LibrePGP), not v6 }
+  Result := Version = 6;
+end;
+
+function TKeyInfo.IsPostQuantumKey: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if not IsPostQuantum then Exit;
+  if IsV6 then Exit(True);
+  for I := 0 to High(SubKeys) do
+    if (SubKeys[I].Algo in [8, 35, 36]) and (Abs(SubKeys[I].Created - Created) < 1) then
+      Exit(True);
+end;
+
+function KeyIdOfFpr(const AFingerprint: string): string;
+begin
+  if Length(AFingerprint) = 64 then
+    Result := Copy(AFingerprint, 1, 16)
+  else
+    Result := Copy(AFingerprint, Length(AFingerprint) - 15, 16);
+end;
+
+function ShortKeyId(const AKeyId, AFingerprint: string): string;
+begin
+  if IsLongFingerprint(AFingerprint) then
+    Result := '0x' + Copy(AFingerprint, 1, 8)
+  else
+    Result := '0x' + Copy(AKeyId, Length(AKeyId) - 7, 8);
+end;
+
+function IsLongFingerprint(const AFingerprint: string): Boolean;
+var
+  C: Char;
+begin
+  Result := Length(AFingerprint) = 64;
+  if Result then
+    for C in AFingerprint do
+      if not CharInSet(C, ['0'..'9', 'A'..'F', 'a'..'f']) then
+        Exit(False);
 end;
 
 function AlgoLabel(AAlgo: Integer): string;
@@ -434,8 +505,18 @@ begin
     19: Result := 'ECDSA';
     22: Result := 'EdDSA';
     25: Result := 'X25519';
+    26: Result := 'X448';
     27: Result := 'Ed25519';
+    28: Result := 'Ed448';
     8: Result := 'Kyber';
+    { RFC 9580 post-quantum composites (draft-ietf-openpgp-pqc) }
+    30: Result := 'ML-DSA-65+Ed25519';
+    31: Result := 'ML-DSA-87+Ed448';
+    32: Result := 'SLH-DSA-128s';
+    33: Result := 'SLH-DSA-128f';
+    34: Result := 'SLH-DSA-256s';
+    35: Result := 'ML-KEM-768+X25519';
+    36: Result := 'ML-KEM-1024+X448';
   else
     Result := 'Algo ' + IntToStr(AAlgo);
   end;
@@ -467,12 +548,27 @@ begin
   Result := '';
   Newest := -1;
   for I := 0 to High(SubKeys) do
-    if (SubKeys[I].Algo = 8) and (Pos('e', SubKeys[I].Caps) > 0) and not SubKeys[I].Revoked and
+    if (SubKeys[I].Algo in [8, 35, 36]) and (Pos('e', SubKeys[I].Caps) > 0) and not SubKeys[I].Revoked and
        not SubKeys[I].Expired and (SubKeys[I].Created > Newest) then
     begin
       Newest := SubKeys[I].Created;
-      Result := KyberText(SubKeys[I].Curve);
+      case SubKeys[I].Algo of
+        35: Result := 'ML-KEM-768 + X25519';
+        36: Result := 'ML-KEM-1024 + X448';
+      else
+        Result := KyberText(SubKeys[I].Curve);
+      end;
     end;
+end;
+
+function TKeyInfo.PostQuantumStandard: string;
+begin
+  if not IsPostQuantum then
+    Result := ''
+  else if IsV6 then
+    Result := 'RFC 9580'
+  else
+    Result := 'LibrePGP';
 end;
 
 function TKeyInfo.AlgoName: string;
@@ -497,20 +593,34 @@ begin
     Result := Result + '/' + IntToStr(EncBits);
 end;
 
+{ short family name for the key list: "ML-DSA" instead of "ML-DSA-87+Ed448" (Key Properties shows the full one) }
+function FamilyLabel(AAlgo: Integer): string;
+begin
+  case AAlgo of
+    30, 31: Result := 'ML-DSA';
+    32..34: Result := 'SLH-DSA';
+    35, 36: Result := 'ML-KEM';
+  else
+    Result := AlgoLabel(AAlgo);
+  end;
+end;
+
 function TKeyInfo.Description: string;
 var
   I: Integer;
   Enc: string;
 begin
-  Result := AlgoName;
+  Result := FamilyLabel(Algo);
   for I := 0 to High(SubKeys) do
-    if (Pos('e', SubKeys[I].Caps) > 0) and (AlgoLabel(SubKeys[I].Algo) <> AlgoName) then
+    if (Pos('e', SubKeys[I].Caps) > 0) and (FamilyLabel(SubKeys[I].Algo) <> FamilyLabel(Algo)) then
     begin
-      Result := Result + '/' + AlgoLabel(SubKeys[I].Algo);
+      Result := Result + '/' + FamilyLabel(SubKeys[I].Algo);
       Break;
     end;
   Enc := IfThen(HasSecret, ' key pair', ' public key');
   Result := Result + Enc;
+  if IsV6 then
+    Result := Result + ' (v6)';
 end;
 
 function TKeyInfo.TrustText: string;
@@ -1491,7 +1601,7 @@ begin
         begin
           FillChar(It, SizeOf(It), 0);
           It.Fingerprint := F[2];
-          It.KeyId := Copy(F[2], Length(F[2]) - 15, 16);
+          It.KeyId := KeyIdOfFpr(F[2]);
           It.Outcome := ioUnchanged;
           Idx := Items.Count;
           Items.Add(It);
@@ -1519,7 +1629,7 @@ begin
         begin
           FillChar(It, SizeOf(It), 0);
           It.Fingerprint := F[2];
-          It.KeyId := Copy(F[2], Length(F[2]) - 15, 16);
+          It.KeyId := KeyIdOfFpr(F[2]);
           Idx := Items.Count;
           Items.Add(It);
         end;
@@ -1729,7 +1839,7 @@ begin
     end
     else if (F[0] = 'VALIDSIG') and (Length(F) > 3) then
     begin
-      R.SignerKeyId := Copy(F[1], Length(F[1]) - 15, 16);
+      R.SignerKeyId := KeyIdOfFpr(F[1]);
       if TryStrToInt64(F[3], Secs) then
         R.SignedOn := UnixToDateTime(Secs, False);
     end
@@ -1793,13 +1903,18 @@ end;
   part of what is signed or encrypted.  The line "-----BEGIN PGP SIGNED MESSAGE-----" of a clear-signed text is
   skipped: only a Hash line may follow it there; the signature block at the end gets the lines instead. }
 function TGpgEngine.AddArmorHeaders(const AArmor: string): string;
+begin
+  Result := AddArmorLines(AArmor, FArmorVersion, FArmorComment);
+end;
+
+function AddArmorLines(const AArmor, AVersion, AComment: string): string;
 var
   Line: string;
   SB: TStringBuilder;
   First, CrLf: Boolean;
 begin
   Result := AArmor;
-  if (FArmorVersion = '') and (FArmorComment = '') then Exit;
+  if (AVersion = '') and (AComment = '') then Exit;
   CrLf := AArmor.Contains(#13#10);
   SB := TStringBuilder.Create;
   try
@@ -1811,8 +1926,8 @@ begin
       SB.Append(Line);
       if Line.StartsWith('-----BEGIN PGP ') and not Line.StartsWith('-----BEGIN PGP SIGNED MESSAGE') then
       begin
-        if FArmorVersion <> '' then SB.Append(#10).Append('Version: ').Append(FArmorVersion);
-        if FArmorComment <> '' then SB.Append(#10).Append('Comment: ').Append(FArmorComment);
+        if AVersion <> '' then SB.Append(#10).Append('Version: ').Append(AVersion);
+        if AComment <> '' then SB.Append(#10).Append('Comment: ').Append(AComment);
       end;
     end;
     Result := SB.ToString;

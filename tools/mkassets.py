@@ -64,10 +64,22 @@ def ic_keypair(n):
     return done(img, n)
 
 
+def filled(img, n):
+    """Crop to the visible picture and scale it to fill the square, like the designed key icons."""
+    box = img.getbbox()
+    if box:
+        img = img.crop(box)
+        side = max(img.width, img.height)
+        sq = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+        sq.alpha_composite(img, ((side - img.width) // 2, (side - img.height) // 2))
+        img = sq
+    return img.resize((n, n), Image.LANCZOS)
+
+
 def ic_pubkey(n):
     img = canvas(n)
     img.alpha_composite(rot(key_shape(n, SILVER, SILVER_D), -45))
-    return done(img, n)
+    return filled(img, n)
 
 
 def ic_expired(n):
@@ -80,7 +92,7 @@ def ic_expired(n):
     d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE, outline=RED, width=S)
     d.line((cx, cy, cx, cy - r * 0.65), fill=RED, width=max(S // 2, 3))
     d.line((cx, cy, cx + r * 0.5, cy), fill=RED, width=max(S // 2, 3))
-    return done(img, n)
+    return filled(img, n)
 
 
 def ic_revoked(n):
@@ -91,7 +103,7 @@ def ic_revoked(n):
     d.ellipse((N * 0.55, N * 0.55, N * 0.97, N * 0.97), fill=RED)
     d.line((N * 0.64, N * 0.64, N * 0.88, N * 0.88), fill=WHITE, width=S)
     d.line((N * 0.88, N * 0.64, N * 0.64, N * 0.88), fill=WHITE, width=S)
-    return done(img, n)
+    return filled(img, n)
 
 
 def ic_envelope(n):
@@ -203,12 +215,15 @@ ICONS = {
     'ENVELOPE': ic_envelope, 'PHOTO': ic_photo, 'SUBKEY': ic_subkey, 'CHECK': ic_check, 'DASH': ic_dash,
     'SEC_KEYS': ic_sec_keys, 'SEC_MSG': ic_sec_msg, 'SEC_ZIP': ic_sec_zip, 'SEC_DISK': ic_sec_disk,
     'SEC_VIEWER': ic_sec_viewer, 'SEC_SHARE': ic_sec_share,
+    # post-quantum keys in the key list (designed icon below; generated key picture as fallback)
+    'PQKEY': ic_pubkey,
 }
 
 # designed icons (Axialis pack in 'program icons') replace the generated sidebar pictures
 DESIGNED = {
     'SEC_KEYS': 'secukey.ico', 'SEC_MSG': 'securefile.ico', 'SEC_ZIP': 'zip.ico',
     'SEC_DISK': 'secvault.ico', 'SEC_VIEWER': 'armorfile2.ico', 'SEC_SHARE': 'clvault.ico',
+    'KEYPAIR': 'qkey-gold.ico', 'PQKEY': 'qkey-blue.ico',
 }
 
 
@@ -363,8 +378,8 @@ with open(os.path.join(ROOT, 'CryptLok.Assets.rc'), 'w') as f:
     f.write('\n'.join(rc) + '\n')
     f.write('1 24 "CryptLok.manifest"\n')
     f.write('''1 VERSIONINFO
-FILEVERSION 0,3,0,0
-PRODUCTVERSION 0,3,0,0
+FILEVERSION 0,4,0,0
+PRODUCTVERSION 0,4,0,0
 FILEFLAGSMASK 0x3fL
 FILEOS 0x4L
 FILETYPE 0x1L
@@ -375,12 +390,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "Level103"
       VALUE "FileDescription", "CryptLok - OpenPGP Encryption Suite"
-      VALUE "FileVersion", "0.3.0.0"
+      VALUE "FileVersion", "0.4.0.0"
       VALUE "InternalName", "CryptLok"
       VALUE "LegalCopyright", "Copyright (C) 2026 Brian Hoffman"
       VALUE "OriginalFilename", "CryptLok.exe"
       VALUE "ProductName", "CryptLok"
-      VALUE "ProductVersion", "0.3.0.0"
+      VALUE "ProductVersion", "0.4.0.0"
     END
   END
   BLOCK "VarFileInfo"

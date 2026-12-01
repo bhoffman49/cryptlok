@@ -1,6 +1,7 @@
 @echo off
 rem Builds out\CryptLok-Setup-<version>.exe.  Needs Inno Setup 6 (https://jrsoftware.org/isinfo.php).
-rem Run build.cmd first so out\CryptLok.exe is current, and pgp-samples\bin must hold the GnuPG runtime.
+rem Run build.cmd first so out\CryptLok.exe is current; pgp-samples\bin must hold the GnuPG runtime and
+rem pgp-samples\sequoia the Sequoia runtime (sq.exe, libcrypto-4-x64.dll, libssl-4-x64.dll, libsqlite3-0.dll).
 setlocal
 set ISCC=
 for %%P in ("F:\Portable\innosetup\app\ISCC.exe" "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe") do if exist %%P set ISCC=%%~P

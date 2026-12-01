@@ -123,7 +123,7 @@ const
 
 function KeyLabel(const AItem: TImportItem): string;
 begin
-  Result := IfThen(AItem.UserId <> '', AItem.UserId, '0x' + Copy(AItem.KeyId, 9, 8));
+  Result := IfThen(AItem.UserId <> '', AItem.UserId, ShortKeyId(AItem.KeyId, AItem.Fingerprint));
 end;
 
 function RunImportFlow(AOwner: TComponent; const AEngine: IKeyEngine;
@@ -211,9 +211,9 @@ begin
         for I := 0 to High(Copies) do
           if AEngine.HasUnsupportedKey(Copies[I]) then Unsupported := True;
         if Unsupported then
-          Application.MessageBox('This key cannot be imported. It was made with an algorithm that the GnuPG ' +
-            'engine inside CryptLok does not support yet (for example a post-quantum key, or a version 6 key ' +
-            'from a newer program).' + sLineBreak + sLineBreak +
+          Application.MessageBox('This key cannot be imported. It was made with an algorithm that CryptLok ' +
+            'does not support yet (or, for an RFC 9580 version 6 key, the Sequoia engine is missing from the ' +
+            'CryptLok folder).' + sLineBreak + sLineBreak +
             'The key itself is not damaged. Ask for a standard RSA or Curve25519 (ECC) key instead.',
             'Import Keys - unsupported key', MB_OK or MB_ICONWARNING)
         else
@@ -314,7 +314,7 @@ begin
           It.Detail := 'gpg did not import this key (see notes below)';
           for J := 0 to High(Copies) do
             if AEngine.HasUnsupportedKey(Copies[J]) then
-              It.Detail := 'uses an algorithm this GnuPG does not support yet (post-quantum or version 6 key)';
+              It.Detail := 'uses an algorithm CryptLok does not support yet';
           Items.Add(It);
         end;
 
@@ -360,7 +360,7 @@ begin
           begin
             It := Items[Pending[I]];
             repeat
-              Mr := AskPassphrase(AOwner, KeyLabel(It) + '  (' + '0x' + Copy(It.KeyId, 9, 8) + ')',
+              Mr := AskPassphrase(AOwner, KeyLabel(It) + '  (' + ShortKeyId(It.KeyId, It.Fingerprint) + ')',
                 'Enter the passphrase for this private key (the earlier one did not fit).',
                 True, Passphrase);
               if Mr <> mrOk then Break;
@@ -414,7 +414,7 @@ begin
           It := Items[I];
           LI := Dlg.List.Items.Add;
           LI.Caption := KeyLabel(It);
-          LI.SubItems.Add('0x' + Copy(It.KeyId, 9, 8));
+          LI.SubItems.Add(ShortKeyId(It.KeyId, It.Fingerprint));
           LI.SubItems.Add(IfThen(It.SecretImported, 'Public + Private', 'Public'));
           LI.SubItems.Add(OutcomeText[It.Outcome]);
           LI.SubItems.Add(It.Detail);

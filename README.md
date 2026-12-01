@@ -55,6 +55,12 @@ All artwork is original or licensed; no vendor logos or artwork are used. Writte
 - **Key signing**: Sign Key certifies someone's key with one of yours; Key Properties > Signatures lists who has signed a key.
 - **Post-quantum keys** (0.3): New Key Pair offers Ed25519 + Kyber-768 or Ed448 + Kyber-1024 (hybrid, via GnuPG 2.5 /
   LibrePGP); Key Properties can add a Kyber part to an existing key. Only CryptLok 0.3+ / GnuPG 2.5+ can encrypt to them.
+- **RFC 9580 (version 6) keys** (0.4), including post-quantum ML-DSA / ML-KEM keys such as PGPony's: import, view,
+  export, delete, encrypt to them, verify their signatures, and make your own (New Key Pair > Key type "RFC 9580: ..."),
+  decrypt, sign and change the passphrase. GnuPG can't read these keys, so CryptLok uses a second engine for them,
+  Sequoia's `sq` (bundled). Both keyrings show as one list. A message goes either to RFC 9580 keys or to GnuPG keys,
+  not both. Trust levels work for v6 keys too (also set in Sequoia's web of trust). Not yet for v6 keys: PGP Zip,
+  key signing, extra user IDs and photos.
 - **Key Management** (sidebar): Backup Keyring saves keys, trust and settings to one .zip (and restores one); Keyring
   Location keeps the keyring in any folder, e.g. on a USB stick (copied, checked with GnuPG, then CryptLok restarts).
 - **Passphrase caching** (Tools > Options > Passphrase): off, while logged on, or for a set time; only passphrases that
@@ -72,14 +78,15 @@ All artwork is original or licensed; no vendor logos or artwork are used. Writte
   Not done yet: passphrase-only + signing, Sign Only.
 
 ## Installing
-Run `CryptLok-Setup-0.3.0.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
-so nothing else is needed except VeraCrypt for the Disk pages. What's new: `CHANGELOG.md`.
+Run `CryptLok-Setup-0.4.0.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
+and Sequoia `sq` 1.5.0 for RFC 9580 keys (in `Sequoia`), so nothing else is needed except VeraCrypt for the Disk
+pages. What's new: `CHANGELOG.md`.
 
 **Windows SmartScreen.** The installer is not code-signed yet, so Windows may show "Windows protected your PC" the first
 times it is downloaded. Click **More info**, check the publisher/file name, then **Run anyway**. Before that, check
 that the download is the real one: compare its SHA-256 with `SHA256SUMS.txt` published next to it. In PowerShell:
 
-    Get-FileHash .\CryptLok-Setup-0.3.0.exe
+    Get-FileHash .\CryptLok-Setup-0.4.0.exe
 
 The hash printed must match the one in `SHA256SUMS.txt` (case does not matter). If it does not, delete the file.
 
@@ -92,18 +99,23 @@ there once to get the signature icon.
 
 ## Requirements
 - GnuPG 2.5: the bundled copy next to CryptLok.exe; otherwise `F:\GnuPG\bin\gpg.exe` or gpg on PATH (development).
+- Sequoia sq 1.5.0 (for RFC 9580 keys): `Sequoia\sq.exe` next to CryptLok.exe (bundled). Without it, CryptLok works as
+  before with GnuPG only.
 - VeraCrypt 1.26+ in `C:\Program Files\VeraCrypt` or a folder chosen in Options > Disk (only for the Disk feature).
 
 ## Data location
-`%USERPROFILE%\.cryptlok\` — `gnupg\` (isolated keyring, never your normal GnuPG home) and `settings.ini`, unless Key
+`%USERPROFILE%\.cryptlok\` — `gnupg\` (isolated keyring, never your normal GnuPG home), `sequoia\` (the RFC 9580
+keyring, never your normal Sequoia home) and `settings.ini`, unless Key
 Management > Keyring Location moved them (recorded in `%USERPROFILE%\.cryptlok\location.ini`).
 Deliberately **not** under AppData: programs started from a packaged (MSIX) app such as the Claude desktop app get
 AppData redirected to a private folder.
 
 ## Build
 `build.cmd` (cgrc + dcc64) → `out\CryptLok.exe`. Icons: `python tools\mkassets.py`.
-Installer: copy the GnuPG 2.5 runtime (the `bin` folder of a GnuPG/Gpg4win install) to `pgp-samples\bin`, then run
-`installer\build-installer.cmd` (Inno Setup 6).
+Installer: copy the GnuPG 2.5 runtime (the `bin` folder of a GnuPG/Gpg4win install) to `pgp-samples\bin` and the
+Sequoia runtime (`sq.exe`, `libcrypto-4-x64.dll`, `libssl-4-x64.dll`, `libsqlite3-0.dll` from the MSYS2 ucrt64
+packages sequoia-sq 1.5.0, openssl 4.1.0, sqlite 3.54.1) to `pgp-samples\sequoia`, then run
+`installer\build-installer.cmd` (Inno Setup 6). `build.cmd` also copies the Sequoia runtime to `out\Sequoia`.
 
 ## Command-line switches (testing aids)
 `/home:<dir>`, `/import:<file;file>`, `/clip:<encrypt|sign|encryptsign|decrypt|clear>`,

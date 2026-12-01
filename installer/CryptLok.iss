@@ -1,13 +1,15 @@
 ; CryptLok installer (Inno Setup 6).  Build with installer\build-installer.cmd, or open this file in the
-; Inno Setup compiler.  It packs out\CryptLok.exe, the GnuPG runtime from pgp-samples\bin and the licence files.
+; Inno Setup compiler.  It packs out\CryptLok.exe, the GnuPG runtime from pgp-samples\bin, the Sequoia runtime
+; (sq.exe + OpenSSL + SQLite, for RFC 9580 keys) from pgp-samples\sequoia and the licence files.
 ;
 ; Never touched by install or uninstall: %USERPROFILE%\.cryptlok (your keyring and settings).
 
 #define AppName "CryptLok"
-#define AppVersion "0.3.0"
+#define AppVersion "0.4.0"
 #define AppPublisher "Level103"
 #define AppURL "https://www.level103.com"
 #define GpgSource "..\pgp-samples\bin"
+#define SqSource "..\pgp-samples\sequoia"
 
 [Setup]
 AppId={{5B1D7E0A-3C52-4E6B-9A57-C1F0A2D8E103}
@@ -50,11 +52,20 @@ Name: "explorer"; Description: "Add CryptLok to &Explorer (right-click Encrypt, 
 Source: "..\out\CryptLok.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; GnuPG runtime: the program looks for GnuPG\bin\gpg.exe next to itself first
 Source: "{#GpgSource}\*"; DestDir: "{app}\GnuPG\bin"; Excludes: "*.tmp"; Flags: ignoreversion recursesubdirs
+; Sequoia runtime for RFC 9580 (v6) keys: the program looks for Sequoia\sq.exe next to itself
+Source: "{#SqSource}\sq.exe"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
+Source: "{#SqSource}\libcrypto-4-x64.dll"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
+Source: "{#SqSource}\libssl-4-x64.dll"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
+Source: "{#SqSource}\libsqlite3-0.dll"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\NOTICE"; DestDir: "{app}"; DestName: "NOTICE.txt"; Flags: ignoreversion
 Source: "..\ART-LICENSE.md"; DestDir: "{app}"; DestName: "ART-LICENSE.txt"; Flags: ignoreversion
 Source: "..\THIRD-PARTY.md"; DestDir: "{app}"; DestName: "THIRD-PARTY.txt"; Flags: ignoreversion
 Source: "GnuPG-COPYING.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Sequoia-COPYING.LIB.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Sequoia-crates.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "OpenSSL-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "SQLite-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\CryptLok.exe"

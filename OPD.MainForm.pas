@@ -10,7 +10,7 @@ uses
   System.SysUtils, System.Classes, System.Types, System.Generics.Collections,
   Winapi.Windows, Winapi.Messages, Vcl.Controls, Vcl.Forms, Vcl.Graphics,
   Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, Vcl.Menus, Vcl.Dialogs, Vcl.GraphUtil,
-  Vcl.Imaging.pngimage, OPD.Theme, OPD.Engine, OPD.ClipboardService, OPD.DiskPages, OPD.KeyringPages;
+  Vcl.Imaging.pngimage, OPD.Theme, OPD.Engine, OPD.DualEngine, OPD.ClipboardService, OPD.DiskPages, OPD.KeyringPages;
 
 const
   APP_NAME = 'CryptLok';
@@ -441,7 +441,9 @@ begin
   for I := 1 to ParamCount do
     if LowerCase(ParamStr(I)).StartsWith('/home:') then
       Info := Copy(ParamStr(I), 7, MaxInt);
-  FEngine := TGpgEngine.Create(Info);
+  { GnuPG for v4 keys plus Sequoia (Sequoia\sq.exe) for RFC 9580 / v6 keys; the Sequoia keyring sits beside the
+    GnuPG one in the data folder }
+  FEngine := TDualEngine.Create(Info);
   ApplyArmorSettings(FEngine);
   LoadPassCachePolicy(FEngine);
   FPurgeTimer := TTimer.Create(Self);       { wipes cached passphrases as soon as their time is up }
@@ -1427,7 +1429,7 @@ begin
         if AColId = 'keys' then Result := 'Subkey'
         else if AColId = 'size' then Result := IntToStr(S.Bits)
         else if AColId = 'desc' then Result := AlgoLabel(S.Algo) + ' (' + S.Caps + ')'
-        else if AColId = 'keyid' then Result := '0x' + Copy(S.KeyId, Length(S.KeyId) - 7, 8)
+        else if AColId = 'keyid' then Result := ShortKeyId(S.KeyId, S.Fingerprint)
         else if AColId = 'created' then Result := FmtDate(S.Created, '')
         else if AColId = 'expires' then Result := FmtDate(S.Expires, 'Never');
       end;
@@ -1518,6 +1520,9 @@ begin
         rkKey:
           if K.Revoked then IconName := 'REVOKED'
           else if K.Expired or K.Disabled then IconName := 'EXPIRED'
+          { post-quantum keys (RFC 9580, or made post-quantum), yours or others': blue key; a classic key that
+            only gained a Kyber part keeps its usual icon }
+          else if K.IsPostQuantumKey then IconName := 'PQKEY'
           else if K.HasSecret then IconName := 'KEYPAIR'
           else IconName := 'PUBKEY';
         rkUid:

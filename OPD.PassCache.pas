@@ -250,7 +250,7 @@ end;
 
 function KeyIdOf(const AFingerprint: string): string;
 begin
-  Result := Copy(AFingerprint, Length(AFingerprint) - 15, 16);
+  Result := KeyIdOfFpr(AFingerprint);     { v4: last 16 hex; v6: first 16 }
 end;
 
 procedure ForgetPass(const AKeyId: string);

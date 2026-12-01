@@ -289,7 +289,7 @@ begin
       else if K.Disabled then Result := Result + '  - disabled, not used';
       Exit;
     end;
-  Result := '0x' + Copy(AFingerprint, Length(AFingerprint) - 7, 8) + '  - not on your keyring, not used';
+  Result := ShortKeyId(AFingerprint, AFingerprint) + '  - not on your keyring, not used';
 end;
 
 procedure TOptionsForm.Fill;

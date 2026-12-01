@@ -55,12 +55,13 @@ begin
       for S := 0 to High(AKeys[K].SubKeys) do
         if SameText(AKeys[K].SubKeys[S].KeyId, Id) then
         begin
-          Line := AKeys[K].DisplayName + Mail + ' (' + AlgoLabel(AKeys[K].SubKeys[S].Algo) + '/' +
-            IntToStr(AKeys[K].SubKeys[S].Bits) + ')';
+          Line := AKeys[K].DisplayName + Mail + ' (' + AlgoLabel(AKeys[K].SubKeys[S].Algo) +
+            IfThen(AKeys[K].IsV6, '', '/' + IntToStr(AKeys[K].SubKeys[S].Bits)) + ')';
           Break;
         end;
       if (Line = '') and SameText(AKeys[K].KeyId, Id) then
-        Line := AKeys[K].DisplayName + Mail + ' (' + AKeys[K].AlgoName + '/' + IntToStr(AKeys[K].Bits) + ')';
+        Line := AKeys[K].DisplayName + Mail + ' (' + AKeys[K].AlgoName +
+          IfThen(AKeys[K].IsV6, '', '/' + IntToStr(AKeys[K].Bits)) + ')';
     end;
     if Line = '' then
       Line := 'Unknown key 0x' + Copy(Id, Length(Id) - 7, 8) + ' (not in your keyring)';

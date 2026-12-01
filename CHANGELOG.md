@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.4.0 — RFC 9580 (version 6) and post-quantum ML-KEM / ML-DSA keys
+
+CryptLok now works with **RFC 9580 (version 6) keys**, the new OpenPGP standard used by PGPony, Proton and
+Sequoia, including their **post-quantum** keys (ML-DSA signatures and ML-KEM encryption, each combined with a
+classic curve). GnuPG can't read these keys, so CryptLok runs a second engine for them, **Sequoia's `sq` 1.5.0**,
+which is included. Your GnuPG keys keep working exactly as before; both keyrings show as one key list.
+
+- **Talk to v6 users:** import their keys (file or clipboard), see them in Key Properties ("Quantum-safe: Yes,
+  ML-KEM-1024 + X448 (RFC 9580)"), export and delete them, encrypt text and files to them, and verify their
+  signed messages and detached signatures.
+- **Be a v6 user:** New Key Pair > Key type *RFC 9580: ML-DSA-65 + ML-KEM-768*, or the strong *ML-DSA-87 +
+  ML-KEM-1024*. Decrypt, sign and change the passphrase as with any other key. A revocation certificate is made
+  with every new key (CryptLok tells you where), and Backup Keyring / Keyring Location include the new keyring.
+- **One message, one kind of key:** a message goes either to RFC 9580 keys or to GnuPG keys. Mixing them (also
+  through master keys) is refused with a clear message, because neither engine can read the other's keys.
+  The recipient window marks v6 keys "(PQ, v6)".
+- **Trust for v6 keys:** Key Properties > Validity > Trust works for other people's RFC 9580 keys too. CryptLok
+  also records it in Sequoia's web of trust (Complete = fully trusted, Marginal = partly), so their signatures count as
+  authenticated there. Your own RFC 9580 keys are always Implicit.
+- Passphrases reach `sq` through a one-shot named pipe, never a file, and `sq` runs with its own folder
+  (`.cryptlok\sequoia`) so it never touches another Sequoia or GnuPG setup on the computer.
+- **New key icons:** post-quantum keys show a blue key, your key pairs a gold key, in the key list and the
+  recipient window (same size everywhere). A classic key that only gained a Kyber part keeps its usual icon.
+- **Also:** Disk volumes can use RFC 9580 keys; the Text Viewer wraps long lines; Key Properties fits the long
+  algorithm names.
+
+Tested with another program: messages between CryptLok and PGPony (iPad) with RFC 9580 post-quantum keys,
+encrypted and signed both ways, decrypt and verify.
+
+Not yet for RFC 9580 keys: PGP Zip and self-decrypting archives, signing other people's keys, extra
+user IDs, photo IDs and key preferences.
+
 ## 0.3.0 — Post-quantum keys
 
 CryptLok can now make **post-quantum key pairs**. Messages to these keys are encrypted with **Kyber** (ML-KEM)

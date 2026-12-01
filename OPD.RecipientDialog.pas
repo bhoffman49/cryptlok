@@ -32,6 +32,23 @@ implementation
 uses
   System.StrUtils, System.Math, Winapi.Windows;
 
+{ "(PQ)" for post-quantum keys; RFC 9580 keys say "v6" as well, since they can't share a message with GnuPG keys }
+function PqTag(const AKey: TKeyInfo): string;
+begin
+  if AKey.IsV6 then
+    Result := IfThen(AKey.IsPostQuantum, '  (PQ, v6)', '  (v6)')
+  else
+    Result := IfThen(AKey.IsPostQuantum, '  (PQ)', '');
+end;
+
+{ the same picture as in the key list: blue key for post-quantum keys, gold for key pairs, grey for public keys }
+function KeyImage(const AKey: TKeyInfo): Integer;
+begin
+  if AKey.IsPostQuantumKey then Result := 2
+  else if AKey.HasSecret then Result := 0
+  else Result := 1;
+end;
+
 function CanEncryptTo(const AKey: TKeyInfo): Boolean;
 var
   I: Integer;
@@ -76,7 +93,7 @@ var
   P: TPngImage;
   B: Vcl.Graphics.TBitmap;
 begin
-  P := LoadPng('IC_' + AName, 16);
+  P := LoadPng('IC_' + AName, IconPx);      { same size as the key list }
   B := Vcl.Graphics.TBitmap.Create;
   try
     B.Assign(P);
@@ -109,10 +126,11 @@ begin
 
   FImages := TImageList.Create(Self);
   FImages.ColorDepth := cd32Bit;
-  FImages.Width := 16;
-  FImages.Height := 16;
-  AddIcon('KEYPAIR');
-  AddIcon('PUBKEY');
+  FImages.Width := IconPx;
+  FImages.Height := IconPx;
+  AddIcon('KEYPAIR');    { 0 }
+  AddIcon('PUBKEY');     { 1 }
+  AddIcon('PQKEY');      { 2: post-quantum, as in the key list }
 
   L := TLabel.Create(Self);
   L.Parent := Self;
@@ -234,9 +252,9 @@ begin
       if (Q <> '') and (Pos(Q, LowerCase(FKeys[I].DisplayName + ' ' + FKeys[I].DisplayEmail +
          ' ' + FKeys[I].KeyId)) = 0) then Continue;
       LI := FSource.Items.Add;
-      LI.Caption := FKeys[I].DisplayName + IfThen(FKeys[I].IsPostQuantum, '  (PQ)', '');
+      LI.Caption := FKeys[I].DisplayName + PqTag(FKeys[I]);
       LI.SubItems.Add(FKeys[I].DisplayEmail);
-      LI.ImageIndex := IfThen(FKeys[I].HasSecret, 0, 1);
+      LI.ImageIndex := KeyImage(FKeys[I]);
       LI.Data := Pointer(I);
     end;
   finally
@@ -253,10 +271,10 @@ begin
   for I in FChosen do
   begin
     LI := FTarget.Items.Add;
-    LI.Caption := FKeys[I].DisplayName + IfThen(FKeys[I].IsPostQuantum, '  (PQ)', '') +
+    LI.Caption := FKeys[I].DisplayName + PqTag(FKeys[I]) +
       IfThen(FLocked.IndexOf(I) >= 0, '  (master key)', '');
     LI.SubItems.Add(FKeys[I].DisplayEmail);
-    LI.ImageIndex := IfThen(FKeys[I].HasSecret, 0, 1);
+    LI.ImageIndex := KeyImage(FKeys[I]);
     LI.Data := Pointer(I);
   end;
   FCount.Caption := Format('(%d selected)', [FChosen.Count]);
@@ -315,7 +333,11 @@ begin
   end;
   FId.Caption := FKeys[AIndex].ShortId;
   FVerified.Caption := IfThen(FKeys[AIndex].IsVerified, 'Yes', 'No');
-  FType.Caption := FKeys[AIndex].AlgoName + IfThen(FKeys[AIndex].IsPostQuantum, ' + Kyber', '');
+  if FKeys[AIndex].IsV6 then
+    FType.Caption := FKeys[AIndex].AlgoName + IfThen(FKeys[AIndex].IsPostQuantum,
+      ' / ' + FKeys[AIndex].PostQuantumText, '') + ' (v6)'
+  else
+    FType.Caption := FKeys[AIndex].AlgoName + IfThen(FKeys[AIndex].IsPostQuantum, ' + Kyber', '');
   FSize.Caption := FKeys[AIndex].SizeText;
 end;
 

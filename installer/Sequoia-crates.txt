@@ -1,0 +1,267 @@
+Rust libraries in the bundled Sequoia sq.exe
+=============================================
+
+sq.exe (Sequoia PGP, LGPL-2.0-or-later) is built from the Rust libraries ("crates") listed below, each under
+its own open-source licence as published on crates.io. The list was read from the sq.exe that CryptLok
+ships (sq 1.5.0, MSYS2 build); a crate that leaves no trace in the program may be missing from it. The full
+source of every crate, including its own copyright notices, is on https://crates.io/crates/<name>.
+
+Where a crate offers a choice ("MIT OR Apache-2.0" and similar), CryptLok passes it on under the MIT licence.
+Licence texts: MIT, Unicode-3.0, bzip2-1.0.6 and BSL-1.0 below; Apache-2.0 in OpenSSL-LICENSE.txt (the same
+Apache License 2.0); LGPL in Sequoia-COPYING.LIB.txt. MIT: "<copyright holders>" stands for the authors
+named in each crate.
+
+Crate and version                 Licence
+--------------------------------  -------
+addr2line 0.27.1                  Apache-2.0 OR MIT
+aho-corasick 1.1.5                Unlicense OR MIT
+anstream 1.0.0                    MIT OR Apache-2.0
+anstyle 1.0.14                    MIT OR Apache-2.0
+anstyle-parse 1.0.0               MIT OR Apache-2.0
+anyhow 1.0.104                    MIT OR Apache-2.0
+argon2 0.5.3                      MIT OR Apache-2.0
+atomic-waker 1.1.2                Apache-2.0 OR MIT
+base64 0.22.1                     MIT OR Apache-2.0
+base64 0.23.1                     MIT OR Apache-2.0
+base64ct 1.8.3                    Apache-2.0 OR MIT
+blake2 0.10.6                     MIT OR Apache-2.0
+buffered-reader 1.4.1             LGPL-2.0-or-later
+bytes 1.12.1                      MIT
+bzip2 0.6.1                       MIT OR Apache-2.0
+capnp 0.25.6                      MIT
+capnp-futures 0.25.2              MIT
+capnp-rpc 0.25.1                  MIT
+chrono 0.4.45                     MIT OR Apache-2.0
+clap_builder 4.6.7                MIT OR Apache-2.0
+clap_lex 0.7.7                    MIT OR Apache-2.0
+clap_lex 1.1.1                    MIT OR Apache-2.0
+console 0.16.6                    MIT
+crossbeam-channel 0.5.17          MIT OR Apache-2.0
+crossbeam-epoch 0.9.21            MIT OR Apache-2.0
+crossbeam-utils 0.8.23            MIT OR Apache-2.0
+data-encoding 2.11.1              MIT
+encode_unicode 1.0.0              Apache-2.0 OR MIT
+env_filter 2.0.0                  MIT OR Apache-2.0
+env_logger 0.11.11                MIT OR Apache-2.0
+flate2 1.1.10                     MIT OR Apache-2.0
+form_urlencoded 1.2.2             MIT OR Apache-2.0
+futures-channel 0.3.34            MIT OR Apache-2.0
+futures-core 0.3.34               MIT OR Apache-2.0
+futures-util 0.3.34               MIT OR Apache-2.0
+gethostname 0.5.0                 Apache-2.0
+gethostname 1.1.0                 Apache-2.0
+gimli 0.34.0                      MIT OR Apache-2.0
+h2 0.4.19                         MIT
+hashbrown 0.17.1                  MIT OR Apache-2.0
+hickory-proto 0.24.4              MIT OR Apache-2.0
+hickory-proto 0.25.2              MIT OR Apache-2.0
+hickory-resolver 0.24.4           MIT OR Apache-2.0
+hickory-resolver 0.25.2           MIT OR Apache-2.0
+http 1.5.0                        MIT OR Apache-2.0
+http-body-util 0.1.5              MIT
+httparse 1.10.1                   MIT OR Apache-2.0
+humantime 2.4.0                   MIT OR Apache-2.0
+hyper 1.11.1                      MIT
+hyper-tls 0.6.0                   MIT/Apache-2.0
+hyper-util 0.1.21                 MIT
+icu_collections 2.1.1             Unicode-3.0
+icu_normalizer 2.1.1              Unicode-3.0
+icu_provider 2.1.1                Unicode-3.0
+idna 1.1.0                        MIT OR Apache-2.0
+indexmap 2.14.2                   Apache-2.0 OR MIT
+indicatif 0.18.6                  MIT
+ipconfig 0.3.4                    MIT/Apache-2.0
+ipnet 2.12.2                      MIT OR Apache-2.0
+itoa 1.0.18                       MIT OR Apache-2.0
+jiff 0.2.37                       Unlicense OR MIT
+jiff-core 0.1.1                   Unlicense OR MIT
+lalrpop-util 0.22.2               Apache-2.0 OR MIT
+libbz2-rs-sys 0.2.5               bzip2-1.0.6
+libsqlite3-sys 0.38.2             MIT
+log 0.4.34                        MIT OR Apache-2.0
+memchr 2.8.3                      Unlicense OR MIT
+miniz_oxide 0.9.1                 MIT OR Zlib OR Apache-2.0
+mio 1.2.4                         MIT
+moka 0.12.16                      (MIT OR Apache-2.0) AND Apache-2.0
+native-tls 0.2.18                 MIT OR Apache-2.0
+once_cell 1.21.4                  MIT OR Apache-2.0
+openpgp-cert-d 0.3.4              MIT
+openssl 0.10.81                   Apache-2.0
+openssl-sys 0.9.117               MIT
+ossl 1.5.3                        Apache-2.0
+parking_lot 0.12.5                MIT OR Apache-2.0
+parking_lot_core 0.9.12           MIT OR Apache-2.0
+password-hash 0.5.0               MIT OR Apache-2.0
+percent-encoding 2.3.2            MIT OR Apache-2.0
+ppv-lite86 0.2.21                 MIT OR Apache-2.0
+rand 0.8.8                        MIT OR Apache-2.0
+rand 0.9.5                        MIT OR Apache-2.0
+rand_chacha 0.3.1                 MIT OR Apache-2.0
+rand_chacha 0.9.0                 MIT OR Apache-2.0
+rand_core 0.6.4                   MIT OR Apache-2.0
+regex 1.13.1                      MIT OR Apache-2.0
+regex-automata 0.4.18             MIT OR Apache-2.0
+regex-syntax 0.8.11               MIT OR Apache-2.0
+reqwest 0.12.28                   MIT OR Apache-2.0
+rpassword 7.5.4                   Apache-2.0
+rusqlite 0.40.2                   MIT
+rustc-demangle 0.1.28             MIT/Apache-2.0
+rustls-pki-types 1.15.1           MIT OR Apache-2.0
+schannel 0.1.29                   MIT
+sequoia-autocrypt 0.26.0          LGPL-2.0-or-later
+sequoia-cert-store 0.7.6          LGPL-2.0-or-later
+sequoia-directories 0.1.0         LGPL-2.0-or-later
+sequoia-gpg-agent 0.6.2           LGPL-2.0-or-later
+sequoia-ipc 0.36.1                LGPL-2.0-or-later
+sequoia-keystore 0.7.2            LGPL-2.0-or-later
+sequoia-keystore-backend 0.7.0    LGPL-2.0-or-later
+sequoia-keystore-gpg-agent 0.5.0  LGPL-2.0-or-later
+sequoia-keystore-softkeys 0.7.3   LGPL-2.0-or-later
+sequoia-net 0.30.1                LGPL-2.0-or-later
+sequoia-openpgp 2.4.1             LGPL-2.0-or-later
+sequoia-policy-config 0.8.2       LGPL-2.0-or-later
+sequoia-wot 0.15.3                LGPL-2.0-or-later
+serde_core 1.0.229                MIT OR Apache-2.0
+sha1collisiondetection 0.3.4      MIT
+sha2 0.10.9                       MIT OR Apache-2.0
+slab 0.4.12                       MIT
+smallvec 1.16.2                   MIT OR Apache-2.0
+smawk 0.3.3                       MIT
+socket2 0.6.5                     MIT OR Apache-2.0
+stfu8 0.2.7                       MIT OR Apache-2.0
+strsim 0.11.1                     MIT
+tagptr 0.2.0                      MIT/Apache-2.0
+termcolor 1.4.1                   Unlicense OR MIT
+textwrap 0.16.2                   MIT
+tinyvec 1.13.3                    Zlib OR Apache-2.0 OR MIT
+tokio 1.53.2                      MIT
+tokio-native-tls 0.3.1            MIT
+tokio-util 0.7.19                 MIT
+toml 1.1.6+spec-1.1.0             MIT OR Apache-2.0
+toml_datetime 0.6.11              MIT OR Apache-2.0
+toml_datetime 1.1.1+spec-1.1.0    MIT OR Apache-2.0
+toml_edit 0.22.27                 MIT OR Apache-2.0
+toml_parser 1.1.3+spec-1.1.0      MIT OR Apache-2.0
+toml_write 0.1.2                  MIT OR Apache-2.0
+toml_writer 1.1.2+spec-1.1.0      MIT OR Apache-2.0
+tower 0.5.3                       MIT
+tower-http 0.6.11                 MIT
+tracing 0.1.44                    MIT
+tracing-core 0.1.36               MIT
+unicode-width 0.2.2               MIT OR Apache-2.0
+url 2.5.8                         MIT OR Apache-2.0
+walkdir 2.5.0                     Unlicense/MIT
+want 0.3.2                        MIT
+widestring 1.2.1                  MIT OR Apache-2.0
+winapi-util 0.1.11                Unlicense OR MIT
+windows-registry 0.6.1            MIT OR Apache-2.0
+windows-result 0.4.1              MIT OR Apache-2.0
+windows-strings 0.5.1             MIT OR Apache-2.0
+winnow 0.7.15                     MIT
+winnow 1.0.4                      MIT
+xxhash-rust 0.8.19                BSL-1.0
+zerotrie 0.2.5                    Unicode-3.0
+zerovec 0.11.8                    Unicode-3.0
+
+
+==============================================================================
+MIT
+==============================================================================
+
+MIT License
+
+Copyright (c) <year> <copyright holders>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+==============================================================================
+Unicode-3.0
+==============================================================================
+
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2023 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+
+
+==============================================================================
+bzip2-1.0.6
+==============================================================================
+
+This program, "bzip2", the associated library "libbzip2", and all documentation, are copyright (C) 1996-2010 Julian R Seward. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+     1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+     2. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+
+     3. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+
+     4. The name of the author may not be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Julian Seward, jseward@bzip.org bzip2/libbzip2 version 1.0.6 of 6 September 2010
+
+
+==============================================================================
+BSL-1.0
+==============================================================================
+
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization obtaining a copy of the software and accompanying documentation covered by this license (the "Software") to use, reproduce, display, distribute, execute, and transmit the Software, and to prepare derivative works of the Software, and to permit third-parties to whom the Software is furnished to do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including the above license grant, this restriction and the following disclaimer, must be included in all copies of the Software, in whole or in part, and all derivative works of the Software, unless such copies or derivative works are solely in the form of machine-executable object code generated by a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

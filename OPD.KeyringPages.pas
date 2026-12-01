@@ -60,6 +60,13 @@ type
 
 { ---- the work itself (no windows; used by the pages and the tests) ---- }
 
+const
+  { Longest data folder path that works: its deepest file, a Sequoia revocation certificate
+    (sequoia/data/revocation-certificates/<64 hex>-revocation.pgp), adds 117 characters, and Windows paths stop at 259. }
+  MAX_DATA_FOLDER = 142;
+
+{ '' when AFolder can hold a keyring, else why not (path too long). }
+function DataFolderProblem(const AFolder: string): string;
 { True when AFolder holds a CryptLok/GnuPG keyring (gnupg\pubring.kbx) }
 function FolderHasKeyring(const AFolder: string): Boolean;
 { Writes a .zip with everything needed to restore the keyring and settings.  AError explains a failure. }
@@ -77,7 +84,7 @@ implementation
 
 uses
   Winapi.Windows, System.IOUtils, System.Zip, System.IniFiles, System.StrUtils, System.Math, Vcl.Dialogs,
-  Vcl.FileCtrl, OPD.MasterKeys;
+  Vcl.FileCtrl, OPD.MasterKeys, OPD.DualEngine;
 
 const
   PAGE_COLOR = $00948A80;   { same grey-blue content area as the Disk pages }
@@ -97,6 +104,19 @@ begin
   Result := ExtractFilePath(ExcludeTrailingPathDelimiter(AEngine.HomeDir));
 end;
 
+function DataFolderProblem(const AFolder: string): string;
+var
+  N: Integer;
+begin
+  N := Length(ExcludeTrailingPathDelimiter(AFolder));
+  if N > MAX_DATA_FOLDER then
+    Result := Format('The path of that folder is too long for a keyring (%d characters, at most %d). Windows limits ' +
+      'file paths to 260 characters, and the keyring''s own files need the rest. Choose a folder nearer the top of ' +
+      'the drive.', [N, MAX_DATA_FOLDER])
+  else
+    Result := '';
+end;
+
 function FolderHasKeyring(const AFolder: string): Boolean;
 begin
   Result := FileExists(TPath.Combine(TPath.Combine(AFolder, 'gnupg'), 'pubring.kbx'));
@@ -114,6 +134,11 @@ begin
     if DirectoryExists(TPath.Combine(AFolder, 'gnupg')) then
       for F in TDirectory.GetFiles(TPath.Combine(AFolder, 'gnupg'), '*', TSearchOption.soAllDirectories) do
         if not SkipFile(F) then
+          L.Add(F);
+    { the Sequoia keyring (RFC 9580 keys): certificates, private keys, revocation certificates }
+    if System.SysUtils.DirectoryExists(TPath.Combine(AFolder, 'sequoia')) then
+      for F in TDirectory.GetFiles(TPath.Combine(AFolder, 'sequoia'), '*', TSearchOption.soAllDirectories) do
+        if not SkipFile(F) and not ContainsText(F, PathDelim + 'tmp-') then
           L.Add(F);
     Result := L.ToStringArray;
   finally
@@ -175,6 +200,8 @@ begin
   AKeys := 0;
   AError := '';
   Base := DataFolderOf(AEngine);
+  AError := DataFolderProblem(ATarget);
+  if AError <> '' then Exit;
   if SameText(ExcludeTrailingPathDelimiter(Base), ExcludeTrailingPathDelimiter(ATarget)) then
   begin
     AError := 'That is already where the keyring is.';
@@ -201,8 +228,8 @@ begin
       Exit;
     end;
   end;
-  { open the copy with GnuPG: it must show the same keys }
-  Check := TGpgEngine.Create(TPath.Combine(ATarget, 'gnupg'));
+  { open the copy with GnuPG (and Sequoia): it must show the same keys }
+  Check := TDualEngine.Create(TPath.Combine(ATarget, 'gnupg'), TPath.Combine(ATarget, 'sequoia'));
   try
     AKeys := Length(Check.ListKeys);
   finally
@@ -241,6 +268,9 @@ var
 begin
   G := TPath.Combine(AFolder, 'gnupg');
   if DirectoryExists(G) then
+    TDirectory.Delete(G, True);
+  G := TPath.Combine(AFolder, 'sequoia');
+  if System.SysUtils.DirectoryExists(G) then
     TDirectory.Delete(G, True);
   System.SysUtils.DeleteFile(TPath.Combine(AFolder, 'settings.ini'));
   { remove the folder itself when nothing else is in it (the default one keeps location.ini) }
@@ -452,6 +482,11 @@ begin
     if not SelectDirectory('Choose where to keep the restored keyring', '', Dir,
       [sdNewFolder, sdNewUI, sdValidateDir], Self) then Exit;
     Target := TPath.Combine(Dir, 'CryptLok Keyring ' + FormatDateTime('yyyy-mm-dd', Now));
+    if DataFolderProblem(Target) <> '' then
+    begin
+      Application.MessageBox(PChar(DataFolderProblem(Target)), 'Restore', MB_OK or MB_ICONWARNING);
+      Exit;
+    end;
     if DirectoryExists(Target) and (Length(TDirectory.GetFileSystemEntries(Target)) > 0) then
     begin
       Application.MessageBox(PChar(Target + ' already exists and is not empty. Choose another folder.'),
@@ -570,6 +605,11 @@ begin
     Target := Dir
   else
     Target := TPath.Combine(Dir, 'CryptLok');
+  if DataFolderProblem(Target) <> '' then
+  begin
+    Application.MessageBox(PChar(DataFolderProblem(Target)), 'Keyring Location', MB_OK or MB_ICONWARNING);
+    Exit;
+  end;
   SwitchTo(ExcludeTrailingPathDelimiter(Target));
 end;
 

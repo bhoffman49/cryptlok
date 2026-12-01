@@ -27,7 +27,7 @@ implementation
 
 uses
   System.StrUtils, System.Math, System.DateUtils, System.Generics.Collections, System.IOUtils, Vcl.Clipbrd, Winapi.Windows,
-  OPD.PassphraseDialog, OPD.PhotoId, OPD.PrefsDialog, OPD.PassCache;
+  OPD.PassphraseDialog, OPD.PhotoId, OPD.PrefsDialog, OPD.PassCache, OPD.SequoiaEngine, OPD.DualEngine;
 
 const
   BANNER_COLOR = $00706257;
@@ -76,8 +76,22 @@ const
     'Good to know:' + sLineBreak +
     '- People can encrypt to this key with CryptLok 0.3 or newer, or with GnuPG 2.5 or newer. Older programs ' +
     '(for example Gpg4win 4.x, which has GnuPG 2.4) cannot use it; give them an RSA key as well if needed.' + sLineBreak +
-    '- Signatures made with this key are classic (Ed25519/Ed448); post-quantum signatures come later.' + sLineBreak +
-    '- It is a LibrePGP key, not an RFC 9580 (version 6) key such as those from Proton or PGPony.';
+    '- Signatures made with this key are classic (Ed25519/Ed448).' + sLineBreak +
+    '- It is a LibrePGP (GnuPG) key. For people who use RFC 9580 keys (Proton, PGPony, Sequoia), make an ' +
+    'RFC 9580 key as well: New Key Pair > Key type "RFC 9580: ...". Those also sign post-quantum (ML-DSA).';
+
+  { after making an RFC 9580 (v6) key with Sequoia }
+  PQ6_NOTE = 'Your RFC 9580 post-quantum key is ready. It signs with ML-DSA and encrypts with ML-KEM, each ' +
+    'combined with a classic curve, so your messages and signatures stay safe even against a future quantum ' +
+    'computer.' + sLineBreak + sLineBreak +
+    'Good to know:' + sLineBreak +
+    '- People can use this key with programs that support RFC 9580 post-quantum keys, such as PGPony (tested) ' +
+    'or Sequoia. GnuPG (including Gpg4win and CryptLok''s LibrePGP keys) cannot use it; keep a GnuPG key for ' +
+    'those contacts.' + sLineBreak +
+    '- A message can go to RFC 9580 keys or to GnuPG keys, not both at once.' + sLineBreak +
+    '- A revocation certificate was saved in:' + sLineBreak + '%s' + sLineBreak +
+    'If you ever lose this key or its passphrase, it lets you tell others to stop using the key. Backup Keyring ' +
+    '(Key Management) includes it; keep a copy somewhere safe.';
 
 
 type
@@ -364,12 +378,12 @@ var
   end;
 
   { a bold caption and its value on a tab page: left column at 4, right column at 256 }
-  procedure Row(AParent: TWinControl; const ACaption, AValue: string; AX, AY: Integer);
+  procedure Row(AParent: TWinControl; const ACaption, AValue: string; AX, AY: Integer; AW: Integer = 150);
   var
     V: TLabel;
   begin
-    Lbl(AParent, ACaption, AX, AY, 78, True, taRightJustify);
-    V := Lbl(AParent, AValue, AX + 86, AY, 160);
+    Lbl(AParent, ACaption, AX, AY, 92, True, taRightJustify);
+    V := Lbl(AParent, AValue, AX + 100, AY, AW);
     V.EllipsisPosition := epEndEllipsis;
     V.ShowHint := True;
     V.Hint := AValue;
@@ -421,7 +435,7 @@ begin
   Img.Center := True;
   Img.Picture.Graphic := LoadPng('IC_BAND_64');
   FPhotoImg := Img;
-  if AKey.HasSecret then
+  if AKey.HasSecret and not AKey.IsV6 then          { photo IDs on RFC 9580 keys: not yet }
   begin
     FPhotoAdd := TButton.Create(Self);
     FPhotoAdd.Parent := Side;
@@ -457,11 +471,16 @@ begin
   Tab := Sheet(Pc, 'General');
   Row(Tab, 'Key ID', AKey.ShortId, 4, 12);
   Row(Tab, 'Size', AKey.SizeText, 4, 38);
-  Row(Tab, 'Type', AKey.AlgoName + IfThen(AKey.HasSecret, ' (key pair)', ' (public key)'), 4, 64);
+  if AKey.IsV6 then
+    { nothing sits right of these rows for an RFC 9580 key: room for the long algorithm names }
+    Row(Tab, 'Type', AKey.AlgoName + IfThen(AKey.HasSecret, ' (v6 key pair)', ' (v6 public key)'), 4, 64, 400)
+  else
+    Row(Tab, 'Type', AKey.AlgoName + IfThen(AKey.HasSecret, ' (key pair)', ' (public key)'), 4, 64);
   Row(Tab, 'Status', IfThen(AKey.Revoked, 'Revoked', IfThen(AKey.Expired, 'Expired', 'Valid')), 256, 12);
   Row(Tab, 'Key Usage', UsageText(AKey.Caps), 256, 38);
-  Row(Tab, 'Quantum-safe', IfThen(AKey.IsPostQuantum, 'Yes, ' + AKey.PostQuantumText, 'No'), 4, 90);
-  if AKey.HasSecret and not AKey.IsPostQuantum and not AKey.Revoked and not AKey.Expired then
+  Row(Tab, 'Quantum-safe', IfThen(AKey.IsPostQuantum, 'Yes, ' + AKey.PostQuantumText + ' (' +
+    AKey.PostQuantumStandard + ')', 'No'), 4, 90, IfThen(AKey.IsPostQuantum, 400, 150));
+  if AKey.HasSecret and not AKey.IsPostQuantum and not AKey.IsV6 and not AKey.Revoked and not AKey.Expired then
   begin
     B := TButton.Create(Self);
     B.Parent := Tab;
@@ -485,11 +504,11 @@ begin
   Tab := Sheet(Pc, 'Validity');
   Row(Tab, 'Keyserver', IfThen(Prefs.Valid and (Prefs.Keyserver <> ''), Prefs.Keyserver, 'None'), 4, 12);
   Row(Tab, 'Created', Fmt(AKey.Created, ''), 4, 38);
-  Lbl(Tab, 'Trust', 4, 64, 78, True, taRightJustify);
+  Lbl(Tab, 'Trust', 4, 64, 92, True, taRightJustify);
   Trust := TComboBox.Create(Self);
   Trust.Parent := Tab;
   Trust.Style := csDropDownList;
-  Trust.SetBounds(90, 61, 130, 24);
+  Trust.SetBounds(104, 61, 130, 24);
   Trust.Items.AddStrings(['Untrusted', 'None', 'Marginal', 'Complete', 'Implicit']);
   case AKey.OwnerTrust of
     'n': Trust.ItemIndex := 0;
@@ -499,6 +518,8 @@ begin
   else
     Trust.ItemIndex := 1;
   end;
+  { your own RFC 9580 keys stay Implicit (sq made them trusted introducers, which can't be taken back) }
+  Trust.Enabled := not (AKey.IsV6 and AKey.HasSecret);
   Row(Tab, 'Expires', Fmt(AKey.Expires, 'Never'), 256, 12);
   Row(Tab, 'Enabled', IfThen(AKey.Disabled, 'No', 'Yes'), 256, 38);
   Row(Tab, 'Verified', IfThen(AKey.IsVerified, 'Yes', 'No'), 256, 64);
@@ -511,6 +532,8 @@ begin
     Row(Tab, 'Encoding', IfThen(Prefs.Encoding = '', 'Default', Prefs.Encoding), 256, 12);
     Row(Tab, 'Compression', ShortList(Prefs.Compression), 256, 38);
   end
+  else if AKey.IsV6 then
+    Lbl(Tab, 'Preferred algorithms of RFC 9580 (v6) keys are not shown yet.', 12, 12, 480)
   else
     Lbl(Tab, 'This key does not list any preferred algorithms.', 12, 12, 480);
   Pc.ActivePageIndex := 0;
@@ -581,13 +604,13 @@ begin
   Col := LV.Columns.Add; Col.Caption := 'ID'; Col.Width := 100;
   Col := LV.Columns.Add; Col.Caption := 'Valid from'; Col.Width := 100;
   Col := LV.Columns.Add; Col.Caption := 'Expires'; Col.Width := 100;
-  Col := LV.Columns.Add; Col.Caption := 'Size'; Col.Width := 70;
-  Col := LV.Columns.Add; Col.Caption := 'Type'; Col.Width := 80;
-  Col := LV.Columns.Add; Col.Caption := 'Usage'; Col.Width := 190;
+  Col := LV.Columns.Add; Col.Caption := 'Size'; Col.Width := 50;
+  Col := LV.Columns.Add; Col.Caption := 'Type'; Col.Width := 140;
+  Col := LV.Columns.Add; Col.Caption := 'Usage'; Col.Width := 150;
   for I := 0 to High(AKey.SubKeys) do
   begin
     LI := LV.Items.Add;
-    LI.Caption := '0x' + Copy(AKey.SubKeys[I].KeyId, Length(AKey.SubKeys[I].KeyId) - 7, 8);
+    LI.Caption := ShortKeyId(AKey.SubKeys[I].KeyId, AKey.SubKeys[I].Fingerprint);
     LI.SubItems.Add(Fmt(AKey.SubKeys[I].Created, ''));
     LI.SubItems.Add(Fmt(AKey.SubKeys[I].Expires, 'Never'));
     LI.SubItems.Add(IntToStr(AKey.SubKeys[I].Bits));
@@ -598,8 +621,8 @@ begin
   Pc.ActivePageIndex := 0;
 
   { Make Primary / Revoke sit on the tab row, right of the tabs (created after the tabs so they are drawn
-    over the empty part of the tab strip) }
-  if AKey.HasSecret then
+    over the empty part of the tab strip); user ID changes on RFC 9580 keys: not yet }
+  if AKey.HasSecret and not AKey.IsV6 then
   begin
     FMakePrimary := TButton.Create(Self);
     FMakePrimary.Parent := Self;
@@ -632,17 +655,23 @@ begin
     B.SetBounds(12, Y, 150, 28);
     B.Caption := 'Change Passphrase...';
     B.OnClick := ChangePassClick;
+    if not AKey.IsV6 then
+    begin
+      B := TButton.Create(Self);
+      B.Parent := Self;
+      B.SetBounds(170, Y, 150, 28);
+      B.Caption := 'Add Email Address...';
+      B.OnClick := AddEmailClick;
+    end;
+  end;
+  if not AKey.IsV6 then              { certifications on RFC 9580 keys: not listed yet }
+  begin
     B := TButton.Create(Self);
     B.Parent := Self;
-    B.SetBounds(170, Y, 150, 28);
-    B.Caption := 'Add Email Address...';
-    B.OnClick := AddEmailClick;
+    B.SetBounds(IfThen(AKey.HasSecret, 328, 12), Y, 120, 28);
+    B.Caption := 'Signatures...';
+    B.OnClick := SignaturesClick;
   end;
-  B := TButton.Create(Self);
-  B.Parent := Self;
-  B.SetBounds(IfThen(AKey.HasSecret, 328, 12), Y, 120, 28);
-  B.Caption := 'Signatures...';
-  B.OnClick := SignaturesClick;
   B := TButton.Create(Self);
   B.Parent := Self;
   B.SetBounds(512, Y, 84, 28);
@@ -1275,6 +1304,7 @@ begin
   Y := 124; Add('Key type');
   Bits := TComboBox.Create(Self); Bits.Parent := Self; Bits.Style := csDropDownList;
   Bits.SetBounds(152, Y, 290, 24);
+  { 3-4: LibrePGP post-quantum (GnuPG 2.5); 5-6, added by RunNewKeyDialog when Sequoia is there: RFC 9580 v6 }
   Bits.Items.AddStrings(['RSA 2048 bits', 'RSA 3072 bits', 'RSA 4096 bits',
     'Post-quantum: Ed25519 + Kyber-768', 'Post-quantum (strong): Ed448 + Kyber-1024']);
   Bits.ItemIndex := 1;
@@ -1307,12 +1337,20 @@ var
   Bits, Days, I: Integer;
   Res: TCryptoResult;
   Name, Email, P1, P2: string;
-  Done, PQ, Strong: Boolean;
+  Done, PQ, PQ6, Strong: Boolean;
+  Sq: TSequoiaEngine;
 begin
   Result := False;
   AFingerprint := '';
   D := TNewKeyDialog.CreateDialog(AOwner);
   try
+    Sq := SequoiaOf(AEngine);
+    if Sq <> nil then
+      D.Bits.Items.AddStrings(['RFC 9580: ML-DSA-65 + ML-KEM-768', 'RFC 9580 (strong): ML-DSA-87 + ML-KEM-1024']);
+    { testing aid: /keytype:N preselects key type N }
+    for I := 1 to ParamCount do
+      if StartsText('/keytype:', ParamStr(I)) then
+        D.Bits.ItemIndex := Min(StrToIntDef(Copy(ParamStr(I), 10, 2), 1), D.Bits.Items.Count - 1);
     { the Create button validates before closing }
     for I := 0 to D.ControlCount - 1 do
       if (D.Controls[I] is TButton) and (TButton(D.Controls[I]).Tag = 1) then
@@ -1357,8 +1395,9 @@ begin
       end;
     until Done;
 
-    PQ := D.Bits.ItemIndex >= 3;
-    Strong := D.Bits.ItemIndex = 4;
+    PQ := D.Bits.ItemIndex in [3, 4];
+    PQ6 := D.Bits.ItemIndex in [5, 6];
+    Strong := D.Bits.ItemIndex in [4, 6];
     case D.Bits.ItemIndex of
       0: Bits := 2048;
       2: Bits := 4096;
@@ -1378,7 +1417,10 @@ begin
     D.EPass.Text := '';
     D.EPass2.Text := '';
     try
-      if PQ then
+      if PQ6 then
+        RunBusy(procedure begin
+          Res := AEngine.GenerateKeyAlgo(Name, Email, PQ6_SUITE[Strong], '', Days, Pass); end)
+      else if PQ then
         RunBusy(procedure begin
           Res := AEngine.GenerateKeyAlgo(Name, Email, PQ_PRIMARY[Strong], PQ_SUBKEY[Strong], Days, Pass); end)
       else
@@ -1390,7 +1432,10 @@ begin
     begin
       AFingerprint := Res.Text;
       Result := True;
-      if PQ then
+      if PQ6 then
+        Application.MessageBox(PChar(Format(PQ6_NOTE, [Sq.RevocationFile(Res.Text)])), 'New Key Pair',
+          MB_OK or MB_ICONINFORMATION)
+      else if PQ then
         Application.MessageBox(PChar(PQ_NOTE), 'New Key Pair', MB_OK or MB_ICONINFORMATION);
     end
     else
