@@ -17,6 +17,7 @@ uses
   OPD.PassphraseDialog in 'OPD.PassphraseDialog.pas',
   OPD.PassCache in 'OPD.PassCache.pas',
   OPD.ImportDialog in 'OPD.ImportDialog.pas',
+  OPD.CurrentWindow in 'OPD.CurrentWindow.pas',
   OPD.ClipboardService in 'OPD.ClipboardService.pas',
   OPD.RecipientDialog in 'OPD.RecipientDialog.pas',
   OPD.VeraCrypt in 'OPD.VeraCrypt.pas',

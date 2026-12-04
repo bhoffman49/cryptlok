@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.1 — Current Window
+
+- **Current Window** (tray menu), as in PGP Desktop: highlight text in any program — a mail you are writing,
+  Notepad, a web form — then choose Current Window > *Encrypt*, *Sign*, *Encrypt & Sign* or *Decrypt & Verify*.
+  Encrypted or signed text replaces what you highlighted; decrypted text opens in the Text Viewer. It works with
+  GnuPG and RFC 9580 keys alike, and your clipboard is put back afterwards (text only; a copied picture or files
+  are not).
+- Tested in Windows 11 Notepad, Chrome (web mail) and Outlook, for messages to GnuPG and RFC 9580 keys. Standard
+  Windows text boxes are read directly, without simulated keystrokes; other programs get Ctrl+C / Ctrl+V, and only
+  into the window that is in front.
+- Good to know: Windows does not let CryptLok reach a program that runs as administrator; CryptLok says so, and
+  Clipboard still works there. If nothing is highlighted, CryptLok asks you to highlight the text first.
+
 ## 0.4.0 — RFC 9580 (version 6) and post-quantum ML-KEM / ML-DSA keys
 
 CryptLok now works with **RFC 9580 (version 6) keys**, the new OpenPGP standard used by PGPony, Proton and

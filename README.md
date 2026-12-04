@@ -27,6 +27,9 @@ All artwork is original or licensed; no vendor logos or artwork are used. Writte
   passphrase in a classic dialog (gpg loopback pinentry, wiped from memory afterwards) and reports per key.
 - **Clipboard** — tray menu: Encrypt, Sign, Encrypt & Sign, Decrypt & Verify, Edit, Clear; UTF-8; optional
   auto-clear of decrypted text after N seconds.
+- **Current Window** (0.4.1) — tray menu, as in PGP Desktop: highlight text in any program (mail, Notepad, a web
+  form), then Encrypt, Sign, Encrypt & Sign or Decrypt & Verify it in place. Encrypted or signed text replaces the
+  highlight; decrypted text opens in the Text Viewer. Your clipboard is put back afterwards (text only).
 - **Disk** — encrypted virtual disks on the installed VeraCrypt: a random keyfile wrapped with your GnuPG key
   (`<disk>.hc.key.gpg`), single owner/multi-key, mount/unmount from My Disks or the tray. VeraCrypt is not bundled.
 
@@ -78,7 +81,7 @@ All artwork is original or licensed; no vendor logos or artwork are used. Writte
   Not done yet: passphrase-only + signing, Sign Only.
 
 ## Installing
-Run `CryptLok-Setup-0.4.0.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
+Run `CryptLok-Setup-0.4.1.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
 and Sequoia `sq` 1.5.0 for RFC 9580 keys (in `Sequoia`), so nothing else is needed except VeraCrypt for the Disk
 pages. What's new: `CHANGELOG.md`.
 
@@ -86,7 +89,7 @@ pages. What's new: `CHANGELOG.md`.
 times it is downloaded. Click **More info**, check the publisher/file name, then **Run anyway**. Before that, check
 that the download is the real one: compare its SHA-256 with `SHA256SUMS.txt` published next to it. In PowerShell:
 
-    Get-FileHash .\CryptLok-Setup-0.4.0.exe
+    Get-FileHash .\CryptLok-Setup-0.4.1.exe
 
 The hash printed must match the one in `SHA256SUMS.txt` (case does not matter). If it does not, delete the file.
 

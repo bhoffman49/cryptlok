@@ -10,7 +10,7 @@ uses
   System.SysUtils, System.Classes, System.Types, System.Generics.Collections,
   Winapi.Windows, Winapi.Messages, Vcl.Controls, Vcl.Forms, Vcl.Graphics,
   Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.ComCtrls, Vcl.Menus, Vcl.Dialogs, Vcl.GraphUtil,
-  Vcl.Imaging.pngimage, OPD.Theme, OPD.Engine, OPD.DualEngine, OPD.ClipboardService, OPD.DiskPages, OPD.KeyringPages;
+  Vcl.Imaging.pngimage, OPD.Theme, OPD.Engine, OPD.DualEngine, OPD.CurrentWindow, OPD.ClipboardService, OPD.DiskPages, OPD.KeyringPages;
 
 const
   APP_NAME = 'CryptLok';
@@ -127,6 +127,7 @@ type
     procedure BuildTray;
     procedure BuildClipItems(AParent: TMenuItem);
     procedure ClipClick(Sender: TObject);
+    procedure WindowClick(Sender: TObject);
     procedure AutoClearClick(Sender: TObject);
     procedure TrayNotify(const ATitle, AMessage: string);
     procedure TrayOpen(Sender: TObject);
@@ -453,6 +454,11 @@ begin
   LoadColumnPrefs;
   FClip := TClipboardService.Create(Self, FEngine, TrayNotify);
   FClip.OnKeysChanged := ClipKeysChanged;
+  StartWindowTracking;      { remembers the window you were in, for the tray's Current Window commands }
+  { /cwlog: Current Window writes a step-by-step log (no text, only window types, timings, lengths) to
+    %TEMP%\cryptlok-currentwindow.log - for finding out why a program does not cooperate }
+  if FindCmdLineSwitch('cwlog') then
+    CwLogFile := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'cryptlok-currentwindow.log';
   FZipPending := TStringList.Create;
   FZipTimer := TTimer.Create(Self);
   FZipTimer.Enabled := False;
@@ -1832,6 +1838,20 @@ begin
   SetForegroundWindow(Handle);
 end;
 
+procedure TMainForm.WindowClick(Sender: TObject);
+var
+  Op: TClipOp;
+begin
+  case TMenuItem(Sender).Tag of
+    2: Op := cpDecrypt;
+    3: Op := cpEncryptSign;
+    4: Op := cpSign;
+  else
+    Op := cpEncrypt;
+  end;
+  FClip.ExecuteOnWindow(Op, LastForeignWindow);
+end;
+
 procedure TMainForm.ClipClick(Sender: TObject);
 begin
   case TMenuItem(Sender).Tag of
@@ -1969,8 +1989,9 @@ procedure TMainForm.BuildTray;
     FTrayMenu.Items.Add(Result);
   end;
 var
-  M: TMenuItem;
+  M, W: TMenuItem;
   H: THandle;
+  I: Integer;
 begin
   FTrayMenu := TPopupMenu.Create(Self);
   Mi(APP_NAME).Enabled := False;
@@ -1982,6 +2003,22 @@ begin
   M := Mi('&Open ' + APP_NAME, TrayOpen);
   M.Default := True;
   Mi('-');
+  { Current Window, as in PGP Desktop: the text highlighted in the window you were using }
+  M := Mi('Current &Window');
+  for I := 0 to 3 do
+  begin
+    W := TMenuItem.Create(Self);
+    case I of
+      0: W.Caption := 'Decrypt && Verify';
+      1: W.Caption := 'Encrypt && Sign';
+      2: W.Caption := 'Sign';
+    else
+      W.Caption := 'Encrypt';
+    end;
+    W.Tag := I + 2;
+    W.OnClick := WindowClick;
+    M.Add(W);
+  end;
   BuildClipItems(Mi('&Clipboard'));
   FDiskMenu := Mi('&Disks');
   Mi('-');

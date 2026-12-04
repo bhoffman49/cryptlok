@@ -7,7 +7,7 @@ unit OPD.ClipboardService;
 interface
 
 uses
-  System.SysUtils, System.Classes, Vcl.Controls, Vcl.ExtCtrls, OPD.Engine;
+  Winapi.Windows, System.SysUtils, System.Classes, Vcl.Controls, Vcl.ExtCtrls, OPD.Engine;
 
 type
   TClipOp = (cpEncrypt, cpSign, cpEncryptSign, cpDecrypt);
@@ -23,19 +23,23 @@ type
     FAutoClear: Integer;
     FIni: string;
     FOnKeysChanged: TNotifyEvent;
+    FWindowSeq: DWORD;       { clipboard sequence number after Current Window's own last clipboard write }
     function ImportKeyBlock(const AText: string): Boolean;
     procedure TimerTick(Sender: TObject);
     function ClipText: string;
     procedure SetClip(const AText: string);
     function AskPass(const ALabel, AHint: string; out APass: TBytes): TModalResult;
-    procedure Decrypt;
-    procedure EncryptOrSign(AOp: TClipOp);
+    { AWnd <> 0: Current Window - ASource is the highlighted text, the result goes back into that window }
+    procedure Decrypt(AWnd: HWND = 0; const ASource: string = '');
+    procedure EncryptOrSign(AOp: TClipOp; AWnd: HWND = 0; const ASource: string = '');
     procedure SetAutoClear(AValue: Integer);
   public
     constructor Create(AOwner: TComponent; const AEngine: IKeyEngine;
       ANotify: TNotifyEvent2);
     destructor Destroy; override;
     procedure Execute(AOp: TClipOp);
+    { Current Window (tray): the same operations on the text highlighted in AWnd, the window used last }
+    procedure ExecuteOnWindow(AOp: TClipOp; AWnd: HWND);
     procedure ClearClipboard;
     procedure EditClipboard;
     property AutoClearSeconds: Integer read FAutoClear write SetAutoClear;
@@ -47,7 +51,7 @@ implementation
 
 uses
   System.IniFiles, System.StrUtils, Vcl.Clipbrd, Vcl.Forms, Vcl.StdCtrls, Vcl.Graphics,
-  System.IOUtils, Winapi.Windows, OPD.Theme, OPD.PassphraseDialog, OPD.RecipientDialog, OPD.MasterKeys,
+  System.IOUtils, OPD.CurrentWindow, OPD.Theme, OPD.PassphraseDialog, OPD.RecipientDialog, OPD.MasterKeys,
   OPD.ImportDialog, OPD.ViewerDialog, OPD.PassCache;
 
 { A public or private key block (not an encrypted message) is imported, not decrypted. }
@@ -172,9 +176,37 @@ begin
     EncryptOrSign(AOp);
 end;
 
-procedure TClipboardService.EncryptOrSign(AOp: TClipOp);
+procedure TClipboardService.ExecuteOnWindow(AOp: TClipOp; AWnd: HWND);
 var
-  Text, Signer, SignerLabel: string;
+  Snap: TClipSnapshot;
+  Text, Err: string;
+begin
+  Snap := SnapshotClipboard;
+  if not CopySelectionFrom(AWnd, Text, Err) then
+  begin
+    RestoreClipboard(Snap);
+    Application.BringToFront;
+    Application.MessageBox(PChar(Err), 'Current Window', MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  FWindowSeq := GetClipboardSequenceNumber;
+  try
+    if AOp = cpDecrypt then
+      Decrypt(AWnd, Text)
+    else
+      EncryptOrSign(AOp, AWnd, Text);
+  finally
+    WipeString(Text);
+    { put back what was on the clipboard, unless something new went there meanwhile (e.g. Copy to Clipboard in
+      the Text Viewer, or a result that could not be pasted and was left there on purpose) }
+    if GetClipboardSequenceNumber = FWindowSeq then
+      RestoreClipboard(Snap);
+  end;
+end;
+
+procedure TClipboardService.EncryptOrSign(AOp: TClipOp; AWnd: HWND; const ASource: string);
+var
+  Text, Signer, SignerLabel, Err: string;
   Keys: TKeyInfoArray;
   Recips: TArray<string>;
   Pass: TBytes;
@@ -182,7 +214,7 @@ var
   Tries: Integer;
   Mr: TModalResult;
 begin
-  Text := ClipText;
+  if AWnd <> 0 then Text := ASource else Text := ClipText;
   if Text = '' then
   begin
     FNotify('Clipboard', 'The clipboard does not contain any text.');
@@ -227,7 +259,39 @@ begin
     until (not Res.WrongPassphrase) or (Tries >= 3);
   end;
 
-  if Res.Ok then
+  if Res.Ok and (AWnd <> 0) then
+  begin
+    if PasteInto(AWnd, Res.Text, Err) then
+    begin
+      FWindowSeq := GetClipboardSequenceNumber;
+      case AOp of
+        cpEncrypt: FNotify('Current Window', 'The text was encrypted in "' + WindowTitle(AWnd) + '".');
+        cpSign: FNotify('Current Window', 'The text was signed in "' + WindowTitle(AWnd) + '".');
+      else
+        FNotify('Current Window', 'The text was encrypted and signed in "' + WindowTitle(AWnd) + '".');
+      end;
+    end
+    else if PasteUnconfirmed then
+    begin
+      { handed over, just not seen arriving in time - in practice it arrives (Windows 11 Notepad can be slow to show
+      it): the same note as a normal success; the result also stays on the clipboard as a silent safety net }
+      SetClip(Res.Text);
+      case AOp of
+        cpEncrypt: FNotify('Current Window', 'The text was encrypted in "' + WindowTitle(AWnd) + '".');
+        cpSign: FNotify('Current Window', 'The text was signed in "' + WindowTitle(AWnd) + '".');
+      else
+        FNotify('Current Window', 'The text was encrypted and signed in "' + WindowTitle(AWnd) + '".');
+      end;
+    end
+    else
+    begin
+      { the result stays on the clipboard so nothing is lost }
+      SetClip(Res.Text);
+      Application.MessageBox(PChar(Err + sLineBreak + sLineBreak + 'The result is on the clipboard: if it is not in ' +
+        'the window, paste it in yourself (Ctrl+V).'), 'Current Window', MB_OK or MB_ICONWARNING);
+    end;
+  end
+  else if Res.Ok then
   begin
     SetClip(Res.Text);
     case AOp of
@@ -242,7 +306,7 @@ begin
       MB_OK or MB_ICONWARNING);
 end;
 
-procedure TClipboardService.Decrypt;
+procedure TClipboardService.Decrypt(AWnd: HWND; const ASource: string);
 var
   Text, KeyLabel, OwnId: string;
   Rec: TArray<string>;
@@ -253,7 +317,7 @@ var
   Tries: Integer;
   Mr: TModalResult;
 begin
-  Text := ClipText;
+  if AWnd <> 0 then Text := ASource else Text := ClipText;
   if Text = '' then
   begin
     FNotify('Clipboard', 'The clipboard does not contain any text.');
