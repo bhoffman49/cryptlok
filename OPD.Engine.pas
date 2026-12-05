@@ -2552,6 +2552,8 @@ begin
         if Length(F) < 11 then Continue;
         if F[0] = 'uid' then
           Uid := UnescapeColon(F[9])
+        else if F[0] = 'uat' then
+          Uid := '(photo ID)'   { signatures on a photo ID: they were listed under the name before it }
         else if F[0] = 'sub' then
           Uid := ''       { signatures after a subkey are its binding, not a certification of a person }
         else if ((F[0] = 'sig') or (F[0] = 'rev')) and (Uid <> '') then

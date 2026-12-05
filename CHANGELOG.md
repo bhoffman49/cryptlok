@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2
+
+- **Signatures window:** on a key with a photo ID (common on older PGP keys), each signature showed up twice under
+  the name. Signatures on the photo are now listed as "(photo ID)".
+- **New key icons**, in the key list and the recipient window: a **red** key is your default key (Tools > Options >
+  Keys), **blue** a post-quantum key, **silver** an RSA key, **gold** a DSA or ECC key. Revoked and expired keys keep
+  their own icons. New keyring picture in the header and the recipient window.
+- **Sidebar pictures:** Keys, Zip, Disk, Viewer and Key Management each have their own picture next to the title.
+- About box: mentions Sequoia next to GnuPG and VeraCrypt.
+
 ## 0.4.1 — Current Window
 
 - **Current Window** (tray menu), as in PGP Desktop: highlight text in any program — a mail you are writing,

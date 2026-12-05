@@ -133,7 +133,7 @@ begin
     L.AutoSize := False; L.WordWrap := True;
     L.Transparent := False; L.Color := clBtnFace;
     L.Caption := 'Keys, zip archives, clipboard encryption and encrypted disks for Windows, ' +
-      'powered by GnuPG and VeraCrypt.';
+      'powered by GnuPG, Sequoia and VeraCrypt.';
     L := TLabel.Create(F); L.Parent := F; L.SetBounds(214, 140, 330, 18);
     L.Transparent := False; L.Color := clBtnFace; L.Font.Size := 10;
     L.Caption := 'Developer: Brian Hoffman';

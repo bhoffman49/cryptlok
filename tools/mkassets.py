@@ -215,15 +215,19 @@ ICONS = {
     'ENVELOPE': ic_envelope, 'PHOTO': ic_photo, 'SUBKEY': ic_subkey, 'CHECK': ic_check, 'DASH': ic_dash,
     'SEC_KEYS': ic_sec_keys, 'SEC_MSG': ic_sec_msg, 'SEC_ZIP': ic_sec_zip, 'SEC_DISK': ic_sec_disk,
     'SEC_VIEWER': ic_sec_viewer, 'SEC_SHARE': ic_sec_share,
-    # post-quantum keys in the key list (designed icon below; generated key picture as fallback)
-    'PQKEY': ic_pubkey,
+    # key list colours (designed icons below; generated key pictures as fallback): red = your default key,
+    # blue = post-quantum, silver = RSA, gold = DSA / ECC
+    'PQKEY': ic_pubkey, 'KEYDEFAULT': ic_keypair, 'KEYRSA': ic_pubkey, 'KEYDSA': ic_keypair,
 }
 
 # designed icons (Axialis pack in 'program icons') replace the generated sidebar pictures
 DESIGNED = {
     'SEC_KEYS': 'secukey.ico', 'SEC_MSG': 'securefile.ico', 'SEC_ZIP': 'zip.ico',
     'SEC_DISK': 'secvault.ico', 'SEC_VIEWER': 'armorfile2.ico', 'SEC_SHARE': 'clvault.ico',
-    'KEYPAIR': 'qkey-gold.ico', 'PQKEY': 'qkey-blue.ico',
+    'KEYPAIR': 'qkey-gold.ico',
+    # Brian's key set (PNG, 256 px)
+    'PQKEY': 'key-pq-blue.png', 'KEYDEFAULT': 'key-default-red.png', 'KEYRSA': 'key-rsa-silver.png',
+    'KEYDSA': 'key-dsa-gold.png',
 }
 
 
@@ -234,6 +238,9 @@ def designed(name, n):
     path = os.path.join(ROOT, 'program icons', f)
     if not os.path.exists(path):
         return None
+    if f.lower().endswith('.png'):
+        # cropped to the visible key, so every key of the set fills its square the same way
+        return filled(Image.open(path).convert('RGBA'), n)
     ico = Image.open(path)
     best = max(ico.ico.sizes(), key=lambda s: s[0])
     img = ico.ico.getimage(best).convert('RGBA')
@@ -247,11 +254,21 @@ for name, fn in ICONS.items():
         (designed(name, n) or fn(n)).save(os.path.join(OUT, fname))
         rc.append('IC_%s_%d RCDATA "assets\\\\%s"' % (name, n, fname))
 
-# header band key-ring picture (large)
-big = Image.open(os.path.join(ROOT, 'program icons', 'keyring.png')).convert('RGBA').resize((48, 48), Image.LANCZOS)
+# sidebar section header pictures (Brian's set, PNG): 32 px at 100 % DPI, 40/48/64 for 125/150/200 %
+SIDE = {'KEYS': 'side-keys.png', 'ZIP': 'side-zip.png', 'DISK': 'side-disk.png', 'VIEWER': 'side-viewer.png',
+        'KEYMGMT': 'side-keymgmt.png'}
+for name, f in SIDE.items():
+    src = Image.open(os.path.join(ROOT, 'program icons', f)).convert('RGBA')
+    for n in (32, 40, 48, 64):
+        fname = 'ic_side_%s_%d.png' % (name.lower(), n)
+        filled(src, n).save(os.path.join(OUT, fname))
+        rc.append('IC_SIDE_%s_%d RCDATA "assets\\\\%s"' % (name, n, fname))
+
+# header band key-ring picture (large): Brian's key-ring logo
+big = Image.open(os.path.join(ROOT, 'program icons', 'keyring-l103.png')).convert('RGBA').resize((48, 48), Image.LANCZOS)
 big.save(os.path.join(OUT, 'ic_band_64.png'))
 rc.append('IC_BAND_64 RCDATA "assets\\\\ic_band_64.png"')
-Image.open(os.path.join(ROOT, 'program icons', 'keyring.png')).convert('RGBA').resize((112, 112), Image.LANCZOS).save(os.path.join(OUT, 'ic_band_112.png'))
+Image.open(os.path.join(ROOT, 'program icons', 'keyring-l103.png')).convert('RGBA').resize((112, 112), Image.LANCZOS).save(os.path.join(OUT, 'ic_band_112.png'))
 rc.append('IC_BAND_112 RCDATA "assets\\\\ic_band_112.png"')
 
 
@@ -378,8 +395,8 @@ with open(os.path.join(ROOT, 'CryptLok.Assets.rc'), 'w') as f:
     f.write('\n'.join(rc) + '\n')
     f.write('1 24 "CryptLok.manifest"\n')
     f.write('''1 VERSIONINFO
-FILEVERSION 0,4,1,0
-PRODUCTVERSION 0,4,1,0
+FILEVERSION 0,4,2,0
+PRODUCTVERSION 0,4,2,0
 FILEFLAGSMASK 0x3fL
 FILEOS 0x4L
 FILETYPE 0x1L
@@ -390,12 +407,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "Level103"
       VALUE "FileDescription", "CryptLok - OpenPGP Encryption Suite"
-      VALUE "FileVersion", "0.4.1.0"
+      VALUE "FileVersion", "0.4.2.0"
       VALUE "InternalName", "CryptLok"
       VALUE "LegalCopyright", "Copyright (C) 2026 Brian Hoffman"
       VALUE "OriginalFilename", "CryptLok.exe"
       VALUE "ProductName", "CryptLok"
-      VALUE "ProductVersion", "0.4.1.0"
+      VALUE "ProductVersion", "0.4.2.0"
     END
   END
   BLOCK "VarFileInfo"

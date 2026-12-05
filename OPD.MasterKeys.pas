@@ -40,6 +40,14 @@ function LoadDefaultKey(const AEngine: IKeyEngine): string;
 procedure SaveDefaultKey(const AEngine: IKeyEngine; const AFingerprint: string);
 function OwnKeyFingerprint(const AEngine: IKeyEngine; const AKeys: TKeyInfoArray): string;
 
+var
+  { your default key (OwnKeyFingerprint), kept up to date by the main window each time it lists the keys }
+  CurrentDefaultKey: string;
+
+{ The picture of a key in the key list and the recipient window: KEYDEFAULT (red) for your default key, PQKEY (blue)
+  for post-quantum keys, KEYRSA (silver) for RSA, KEYDSA (gold) for DSA, ECC and the rest. }
+function KeyIconName(const AKey: TKeyInfo): string;
+
 { Fingerprints of the master keys that can be used right now (enabled list only). }
 function UsableMasterKeys(const AEngine: IKeyEngine; const AKeys: TKeyInfoArray): TArray<string>;
 
@@ -128,7 +136,7 @@ begin
   V := '';
   if Add then
   begin
-    { the file version is 0.4.1.0; the messages say 0.4.1 }
+    { the file version is 0.4.2.0; the messages say 0.4.2 }
     P := AppVersionText.Split(['.']);
     if (Length(P) = 4) and (P[3] = '0') then
       V := 'CryptLok ' + P[0] + '.' + P[1] + '.' + P[2]
@@ -205,6 +213,18 @@ begin
   finally
     Ini.Free;
   end;
+end;
+
+function KeyIconName(const AKey: TKeyInfo): string;
+begin
+  if (CurrentDefaultKey <> '') and SameText(AKey.Fingerprint, CurrentDefaultKey) then
+    Result := 'KEYDEFAULT'
+  else if AKey.IsPostQuantumKey then
+    Result := 'PQKEY'
+  else if AKey.Algo in [1, 2, 3] then
+    Result := 'KEYRSA'
+  else
+    Result := 'KEYDSA';
 end;
 
 function OwnKeyFingerprint(const AEngine: IKeyEngine; const AKeys: TKeyInfoArray): string;

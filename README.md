@@ -81,7 +81,7 @@ All artwork is original or licensed; no vendor logos or artwork are used. Writte
   Not done yet: passphrase-only + signing, Sign Only.
 
 ## Installing
-Run `CryptLok-Setup-0.4.1.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
+Run `CryptLok-Setup-0.4.2.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
 and Sequoia `sq` 1.5.0 for RFC 9580 keys (in `Sequoia`), so nothing else is needed except VeraCrypt for the Disk
 pages. What's new: `CHANGELOG.md`.
 
@@ -89,7 +89,7 @@ pages. What's new: `CHANGELOG.md`.
 times it is downloaded. Click **More info**, check the publisher/file name, then **Run anyway**. Before that, check
 that the download is the real one: compare its SHA-256 with `SHA256SUMS.txt` published next to it. In PowerShell:
 
-    Get-FileHash .\CryptLok-Setup-0.4.1.exe
+    Get-FileHash .\CryptLok-Setup-0.4.2.exe
 
 The hash printed must match the one in `SHA256SUMS.txt` (case does not matter). If it does not, delete the file.
 

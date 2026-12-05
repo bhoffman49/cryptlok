@@ -20,6 +20,7 @@ type
 
   TSideSection = record
     Title: string;
+    Icon: string;          { IC_SIDE_<Icon>_<px> picture left of the title }
     Items: TArray<string>;
     Enabled: TArray<Boolean>;
   end;
@@ -216,12 +217,13 @@ const
 { ---- TSidebar ------------------------------------------------------------ }
 
 constructor TSidebar.Create(AOwner: TComponent);
-  procedure Add(const T: string; const Its: array of string; const En: array of Boolean);
+  procedure Add(const T, AIcon: string; const Its: array of string; const En: array of Boolean);
   var
     S: TSideSection;
     I: Integer;
   begin
     S.Title := T;
+    S.Icon := AIcon;
     SetLength(S.Items, Length(Its));
     SetLength(S.Enabled, Length(Its));
     for I := 0 to High(Its) do
@@ -237,11 +239,11 @@ begin
   DoubleBuffered := True;
   FIcons := TDictionary<string, TPngImage>.Create;
   FHot := -1;
-  Add('Keys', ['All Keys', 'My Private Keys', 'Search for Keys'], [True, True, True]);
-  Add('Zip', ['New Zip', 'Open a Zip'], [True, True]);
-  Add('Disk', ['New Virtual Disk', 'My Disks', 'Encrypt Disk'], [True, True, False]);
-  Add('Viewer', ['Open File...', 'View Clipboard'], [True, True]);
-  Add('Key Management', ['Backup Keyring', 'Keyring Location'], [True, True]);
+  Add('Keys', 'KEYS', ['All Keys', 'My Private Keys', 'Search for Keys'], [True, True, True]);
+  Add('Zip', 'ZIP', ['New Zip', 'Open a Zip'], [True, True]);
+  Add('Disk', 'DISK', ['New Virtual Disk', 'My Disks', 'Encrypt Disk'], [True, True, False]);
+  Add('Viewer', 'VIEWER', ['Open File...', 'View Clipboard'], [True, True]);
+  Add('Key Management', 'KEYMGMT', ['Backup Keyring', 'Keyring Location'], [True, True]);
   FActive := 0;
   FItem := 0;
 end;
@@ -331,9 +333,10 @@ end;
 
 procedure TSidebar.Paint;
 var
-  I, K, T, Y: Integer;
+  I, K, T, Y, Px: Integer;
   R, TR: TRect;
   Sec: TSideSection;
+  IconKey: string;
 begin
   Canvas.Brush.Color := SIDE_BG;
   Canvas.FillRect(ClientRect);
@@ -353,7 +356,19 @@ begin
     ApplyUiFont(Canvas.Font, 10);
     Canvas.Font.Style := [fsBold];
     Canvas.Font.Color := IfThen(I = FActive, clWhite, $00C8C4C0);
-    TR := Rect(DpiScale(18), R.Top, Width - 4, R.Bottom);
+    { section picture: 32 px at 100 % DPI (40/48/64 px resources for 125/150/200 %) }
+    case DpiTier of
+      100: Px := 32;
+      125: Px := 40;
+      150: Px := 48;
+    else
+      Px := 64;
+    end;
+    IconKey := 'IC_SIDE_' + Sec.Icon + '_' + IntToStr(Px);
+    if not FIcons.ContainsKey(IconKey) then
+      FIcons.Add(IconKey, LoadPng('IC_SIDE_' + Sec.Icon, Px));
+    Canvas.Draw(DpiScale(10), R.Top + (HeaderHeight - Px) div 2, FIcons[IconKey]);
+    TR := Rect(DpiScale(10) + Px + DpiScale(10), R.Top, Width - 4, R.Bottom);
     DrawText(Canvas.Handle, PChar(Sec.Title), -1, TR, DT_SINGLELINE or DT_VCENTER or DT_LEFT or DT_END_ELLIPSIS);
     if (I = FActive) and (Length(Sec.Items) > 0) then
     begin
@@ -859,6 +874,8 @@ end;
 procedure TMainForm.OptionsClick(Sender: TObject);
 begin
   ShowOptions(Self, FEngine);
+  CurrentDefaultKey := OwnKeyFingerprint(FEngine, FKeys);    { the default key may have changed: move the red key }
+  RebuildRows;
 end;
 
 procedure TMainForm.ShredTimerTick(Sender: TObject);
@@ -1202,6 +1219,7 @@ begin
   Screen.Cursor := crHourGlass;
   try
     FKeys := FEngine.ListKeys;
+    CurrentDefaultKey := OwnKeyFingerprint(FEngine, FKeys);    { shown with the red key }
   finally
     Screen.Cursor := crDefault;
   end;
@@ -1526,11 +1544,8 @@ begin
         rkKey:
           if K.Revoked then IconName := 'REVOKED'
           else if K.Expired or K.Disabled then IconName := 'EXPIRED'
-          { post-quantum keys (RFC 9580, or made post-quantum), yours or others': blue key; a classic key that
-            only gained a Kyber part keeps its usual icon }
-          else if K.IsPostQuantumKey then IconName := 'PQKEY'
-          else if K.HasSecret then IconName := 'KEYPAIR'
-          else IconName := 'PUBKEY';
+          { red = your default key, blue = post-quantum, silver = RSA, gold = DSA / ECC }
+          else IconName := KeyIconName(K);
         rkUid:
           if K.UserIds[Row.Sub].IsPhoto then IconName := 'PHOTO' else IconName := 'ENVELOPE';
         rkSub: IconName := 'SUBKEY';

@@ -30,7 +30,7 @@ function SelectSigner(AOwner: TComponent; const AKeys: TKeyInfoArray;
 implementation
 
 uses
-  System.StrUtils, System.Math, Winapi.Windows;
+  System.StrUtils, System.Math, Winapi.Windows, OPD.MasterKeys;
 
 { "(PQ)" for post-quantum keys; RFC 9580 keys say "v6" as well, since they can't share a message with GnuPG keys }
 function PqTag(const AKey: TKeyInfo): string;
@@ -41,12 +41,16 @@ begin
     Result := IfThen(AKey.IsPostQuantum, '  (PQ)', '');
 end;
 
-{ the same picture as in the key list: blue key for post-quantum keys, gold for key pairs, grey for public keys }
+{ the same picture as in the key list }
 function KeyImage(const AKey: TKeyInfo): Integer;
+var
+  N: string;
 begin
-  if AKey.IsPostQuantumKey then Result := 2
-  else if AKey.HasSecret then Result := 0
-  else Result := 1;
+  N := KeyIconName(AKey);
+  if N = 'KEYDEFAULT' then Result := 0
+  else if N = 'KEYRSA' then Result := 1
+  else if N = 'KEYDSA' then Result := 2
+  else Result := 3;
 end;
 
 function CanEncryptTo(const AKey: TKeyInfo): Boolean;
@@ -128,9 +132,11 @@ begin
   FImages.ColorDepth := cd32Bit;
   FImages.Width := IconPx;
   FImages.Height := IconPx;
-  AddIcon('KEYPAIR');    { 0 }
-  AddIcon('PUBKEY');     { 1 }
-  AddIcon('PQKEY');      { 2: post-quantum, as in the key list }
+  { the same pictures as the key list (KeyIconName) }
+  AddIcon('KEYDEFAULT'); { 0 }
+  AddIcon('KEYRSA');     { 1 }
+  AddIcon('KEYDSA');     { 2 }
+  AddIcon('PQKEY');      { 3 }
 
   L := TLabel.Create(Self);
   L.Parent := Self;
