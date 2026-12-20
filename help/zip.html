@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zip archives - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html" class="here">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Zip archives</h1>
+<p class="lead">A CryptLok Zip is an encrypted <code>.pgp</code> file holding files and folders. It uses the PGP Zip
+layout from PGP Desktop: a standard OpenPGP message, so GnuPG and other OpenPGP programs can open it too.</p>
+
+<h2>Making an archive</h2>
+<p>Choose <span class="ui">Zip &gt; New Zip</span>, or right-click files in Explorer and choose
+<span class="ui">Encrypt with CryptLok...</span> (see <a href="files.html#explorer">Explorer integration</a>).
+The Zip Assistant has these steps:</p>
+<ol>
+  <li><b>Select Items</b>: add files and folders (or drag them in). <span class="ui">Shred originals</span>
+    destroys the originals once the archive is made. <span class="ui">Options...</span> switches compression on
+    (off by default, as in PGP).</li>
+  <li><b>Encrypt</b>: choose how the archive is protected:
+    <ul>
+      <li><span class="ui">Recipient keys</span>: only the people whose keys you add can open it (most secure).
+        Your own key is always included, so you can open it too.</li>
+      <li><span class="ui">Passphrase</span>: anyone with the passphrase can open it, with any OpenPGP program.
+        Send the passphrase another way than the archive.</li>
+      <li><span class="ui">Self-Decrypting Archive</span>: see below.</li>
+      <li><span class="ui">Sign Only</span>: the files are signed, not encrypted, so people can check they came
+        from you unchanged.</li>
+    </ul></li>
+  <li><b>Add User Keys</b> or <b>passphrase</b>, depending on your choice.</li>
+  <li><b>Sign &amp; Save</b>: optionally sign with one of your keys, and choose where to save.</li>
+</ol>
+<p>One file is stored as itself; a folder or several items are stored together as a tar inside the archive.</p>
+
+<h2>RFC 9580 keys</h2>
+<p>Archives work with RFC 9580 (version 6) keys as well: add RFC 9580 recipients, or sign with your RFC 9580 key.
+As everywhere, one archive holds either RFC 9580 keys or GnuPG keys (<a href="rfc9580.html">why</a>). The "(you)"
+key follows your recipients: for RFC 9580 recipients it is your own RFC 9580 key. If you have none, CryptLok warns
+that you won't be able to open the archive yourself.</p>
+<p>An archive for RFC 9580 keys can be opened by CryptLok 0.5 and newer and by other programs that read RFC 9580
+messages (such as Sequoia); PGP Desktop and GnuPG can't open it.</p>
+
+<h2>Self-decrypting archives</h2>
+<p>A <span class="ui">Self-Decrypting Archive</span> is a program (<code>.exe</code>) that opens with a passphrase on
+any Windows computer, with nothing installed: the recipient double-clicks it. You can give it your own program
+icon. It is not signed. Some mail systems block <code>.exe</code> attachments; put it in a <code>.zip</code> if yours
+does. Windows SmartScreen may warn about it the first time, because it is not code-signed.</p>
+
+<h2>Opening an archive</h2>
+<p><span class="ui">Zip &gt; Open a Zip</span>, or double-click a <code>.pgp</code> file (with Explorer integration
+on). CryptLok asks for the passphrase, then shows the contents and the signature check. Choose <span class="ui">Extract All...</span> to save the files. Archives made with PGP Desktop open the same way.</p>
+<div class="note">The decrypted data is kept in a work folder inside your CryptLok keyring folder while the window
+is open and is overwritten and deleted when you close it.</div>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

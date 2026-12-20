@@ -10,12 +10,19 @@ uses
   OPD.Theme, OPD.Engine;
 
 { AInfo is the signature line; AGood/ABad colour it green or red. }
-procedure ShowTextViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean);
+{ AWarn: the signature could not be checked (shown in amber) }
+procedure ShowTextViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean;
+  AWarn: Boolean = False);
 
 { True when the bytes read as ordinary text (so they can be shown in a window). }
 function LooksLikeText(const ABytes: TBytes): Boolean;
 
+{ The signature in words; for a good signature whose time is known, a second line "Signed on ..." follows
+  (the viewer shows that line in normal type under the first). }
 function SignatureLine(const R: TCryptoResult): string;
+{ "Signed on Saturday, December 19, 2026 at 4:15 AM" for a good signature; '' when the time is unknown or the
+  signature does not check out (then its time can't be trusted either) }
+function SignedOnLine(const R: TCryptoResult): string;
 
 procedure ViewClipboard(AOwner: TComponent; const AEngine: IKeyEngine);
 
@@ -50,16 +57,29 @@ begin
   Result := (I = 0) or (S.CountChar(#$FFFD) * 100 <= Length(S));
 end;
 
+function SignedOnLine(const R: TCryptoResult): string;
+begin
+  if (R.Sig in [ssGood, ssExpired]) and (R.SignedOn > 0) then
+    Result := 'Signed on ' + FormatDateTime('dddd, mmmm d, yyyy "at" h:nn AM/PM', R.SignedOn)
+  else
+    Result := '';
+end;
+
 function SignatureLine(const R: TCryptoResult): string;
 begin
   case R.Sig of
     ssGood: Result := 'Good signature from ' + R.SignedBy;
     ssExpired: Result := 'Good signature from ' + R.SignedBy + ' (the signing key has expired)';
     ssBad: Result := 'WARNING: the signature is not valid. The text may have been changed.';
-    ssNoKey: Result := 'Signed by ' + R.SignedBy + ' (that public key is not on your keyring, so it cannot be checked)';
+    { the key named in the signature is not here: either a stranger's key, or the signature block was damaged
+      or tampered with (an edited signature names a key that does not exist).  Neither can be told apart here. }
+    ssNoKey: Result := 'Signature NOT checked: signed by ' + R.SignedBy + ', which is not on your keyring' +
+      sLineBreak + 'The message may have been tampered with, or the signer''s public key is missing.';
   else
     Result := 'Not signed';
   end;
+  if SignedOnLine(R) <> '' then
+    Result := Result + sLineBreak + SignedOnLine(R);
 end;
 
 type
@@ -69,14 +89,18 @@ type
     procedure CopyClick(Sender: TObject);
     procedure CompareClick(Sender: TObject);
   public
-    constructor CreateViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean);
+    constructor CreateViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean;
+      AWarn: Boolean = False);
     destructor Destroy; override;
   end;
 
-constructor TTextViewer.CreateViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean);
+constructor TTextViewer.CreateViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean;
+  AWarn: Boolean);
 var
   L: TLabel;
   B: TButton;
+  Info, More: string;
+  Top: Integer;
 begin
   inherited CreateNew(AOwner);
   Caption := ATitle;
@@ -89,13 +113,30 @@ begin
   Font.Name := UiFontName;
   Font.Size := 9;
 
+  { first line bold (the signature), any further line (when it was signed) in normal type under it }
+  Info := AInfo;
+  More := '';
+  if Pos(sLineBreak, Info) > 0 then
+  begin
+    More := Copy(Info, Pos(sLineBreak, Info) + Length(sLineBreak), MaxInt);
+    Info := Copy(Info, 1, Pos(sLineBreak, Info) - 1);
+  end;
   L := TLabel.Create(Self); L.Parent := Self; L.SetBounds(12, 10, 656, 20);
   L.Anchors := [akLeft, akTop, akRight];
-  L.Caption := AInfo; L.Font.Style := [fsBold]; L.Transparent := False; L.Color := clBtnFace;
+  L.Caption := Info; L.Font.Style := [fsBold]; L.Transparent := False; L.Color := clBtnFace;
   if ABad then L.Font.Color := clRed
-  else if AGood then L.Font.Color := RGB(0, 120, 40);
+  else if AGood then L.Font.Color := RGB(0, 120, 40)
+  else if AWarn then L.Font.Color := RGB(184, 92, 0);
+  Top := 36;
+  if More <> '' then
+  begin
+    L := TLabel.Create(Self); L.Parent := Self; L.SetBounds(12, 30, 656, 18);
+    L.Anchors := [akLeft, akTop, akRight];
+    L.Caption := More; L.Transparent := False; L.Color := clBtnFace;
+    Top := 54;
+  end;
 
-  FMemo := TMemo.Create(Self); FMemo.Parent := Self; FMemo.SetBounds(12, 36, 656, 392);
+  FMemo := TMemo.Create(Self); FMemo.Parent := Self; FMemo.SetBounds(12, Top, 656, 428 - Top);
   FMemo.Anchors := [akLeft, akTop, akRight, akBottom];
   FMemo.ReadOnly := True; FMemo.ScrollBars := ssVertical; FMemo.WordWrap := True;   { long lines wrap }
   FMemo.Font.Name := 'Consolas'; FMemo.Font.Size := 10;
@@ -240,11 +281,12 @@ begin
   end;
 end;
 
-procedure ShowTextViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean);
+procedure ShowTextViewer(AOwner: TComponent; const ATitle, AInfo, AText: string; AGood, ABad: Boolean;
+  AWarn: Boolean);
 var
   F: TTextViewer;
 begin
-  F := TTextViewer.CreateViewer(AOwner, ATitle, AInfo, AText, AGood, ABad);
+  F := TTextViewer.CreateViewer(AOwner, ATitle, AInfo, AText, AGood, ABad, AWarn);
   try
     F.ShowModal;
   finally
@@ -312,7 +354,7 @@ begin
     end;
   end;
   ShowTextViewer(AOwner, 'CryptLok Viewer - clipboard message', SignatureLine(R), R.Text,
-    R.Sig in [ssGood, ssExpired], R.Sig = ssBad);
+    R.Sig in [ssGood, ssExpired], R.Sig = ssBad, R.Sig = ssNoKey);
   WipeString(R.Text);
 end;
 

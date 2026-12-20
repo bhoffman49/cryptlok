@@ -202,7 +202,16 @@ begin
   APlainFile := Work + '\plain.bin';
   Result := AEngine.DecryptFileEx(AInFile, APlainFile, APass);
   if Result.Ok then
-    AInnerName := Result.Text
+  begin
+    AInnerName := Result.Text;
+    { no name inside (a message made without one): name it after the archive, "x.txt.pgp" -> "x.txt" }
+    if AInnerName = '' then
+    begin
+      AInnerName := ChangeFileExt(ExtractFileName(AInFile), '');
+      if LooksLikeTar(APlainFile) and not AInnerName.EndsWith('.tar', True) then
+        AInnerName := AInnerName + '.tar';
+    end;
+  end
   else
   begin
     SecureDeleteFile(APlainFile);

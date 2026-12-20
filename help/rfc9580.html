@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-quantum keys and RFC 9580 keys - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html" class="here">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Post-quantum keys and RFC 9580 keys</h1>
+<p class="lead">CryptLok works with two kinds of OpenPGP keys, through two engines. Most of the time you don't
+notice: both kinds appear in one key list. This page explains the one place where you do.</p>
+
+<h2>Two standards</h2>
+<table>
+  <tr><th></th><th>GnuPG keys (LibrePGP)</th><th>RFC 9580 keys (version 6)</th></tr>
+  <tr><td>Engine in CryptLok</td><td>GnuPG 2.5 (included)</td><td>Sequoia <code>sq</code> 1.5 (included)</td></tr>
+  <tr><td>Classic keys</td><td>RSA, DSA, ECC</td><td>-</td></tr>
+  <tr><td>Post-quantum</td><td>Kyber (ML-KEM) for encryption; signatures stay classic</td>
+    <td>ML-KEM for encryption and ML-DSA for signatures</td></tr>
+  <tr><td>Who else uses them</td><td>GnuPG, Gpg4win, Kleopatra, older PGP (RSA/DSA keys)</td>
+    <td>PGPony, Proton, Sequoia</td></tr>
+  <tr><td>Shown as</td><td>"(PQ)" when post-quantum</td><td>"(PQ, v6)" in the recipient window</td></tr>
+</table>
+<p>"Post-quantum" means messages stay safe even against a future quantum computer. CryptLok's post-quantum keys
+always combine the new algorithm with a classic one ("hybrid"), so they are never weaker than today's keys.</p>
+
+<h2>One message, one kind of key</h2>
+<p>GnuPG can't read RFC 9580 keys, and Sequoia doesn't hold your GnuPG keys. So a message, archive or disk goes
+<b>either</b> to RFC 9580 keys <b>or</b> to GnuPG keys. If you choose both kinds, CryptLok says so and makes
+nothing. Write one message for the RFC 9580 people and another for the rest.</p>
+<div class="note">Master keys (Options) are added to everything you encrypt, so they count as recipients too.
+A GnuPG master key and an RFC 9580 recipient can't go together.</div>
+<p>Signing follows the same rule: sign a message for RFC 9580 recipients with your RFC 9580 key, and a message for
+GnuPG recipients with a GnuPG key.</p>
+<p>In the <a href="zip.html">Zip assistant</a>, the "(you)" key follows the recipients you add: for RFC 9580
+recipients it is your own RFC 9580 key. If you don't have one, CryptLok warns that you won't be able to open the
+archive yourself.</p>
+
+<h2>Not yet for RFC 9580 keys</h2>
+<p>Signing other people's keys, extra user IDs, photo IDs and key preferences. Self-decrypting archives are
+passphrase-only, so key types don't matter there.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

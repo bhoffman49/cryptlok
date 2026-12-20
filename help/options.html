@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html" class="here">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Options</h1>
+<p><span class="ui">Tools &gt; Options...</span> has these tabs:</p>
+<table>
+  <tr><th>Tab</th><th>What it does</th></tr>
+  <tr><td>Master Keys</td><td>Keys added to everything you encrypt (clipboard, Zip, Disk). Missing, expired or
+    revoked master keys are skipped. See <a href="rfc9580.html">one message, one kind of key</a>.</td></tr>
+  <tr><td>Keys</td><td>Your default key: the key that is "you", added to your own archives. Automatic = the first
+    private key on the keyring.</td></tr>
+  <tr><td>Disk</td><td>Where VeraCrypt is, if it is not in Program Files (a portable VeraCrypt folder, for
+    example).</td></tr>
+  <tr><td>Messages</td><td>The <code>Version: CryptLok ...</code> line and an optional <code>Comment:</code> line at
+    the top of the PGP blocks CryptLok makes. They are not part of what is signed or encrypted, and everyone who gets
+    the block can read them.</td></tr>
+  <tr><td>General</td><td>Whether the X button keeps CryptLok running in the tray (on by default) or quits.</td></tr>
+  <tr><td>Passphrase</td><td><a href="keymgmt.html#cache">Passphrase caching</a>.</td></tr>
+</table>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

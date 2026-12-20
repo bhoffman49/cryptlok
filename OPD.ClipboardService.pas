@@ -369,7 +369,7 @@ begin
   end;
   { shown in the built-in text window (with a Copy to Clipboard button) instead of replacing the clipboard }
   ShowTextViewer(FOwner, 'Text Viewer', SignatureLine(Res), Res.Text,
-    Res.Sig in [ssGood, ssExpired], Res.Sig = ssBad);
+    Res.Sig in [ssGood, ssExpired], Res.Sig = ssBad, Res.Sig = ssNoKey);
   WipeString(Res.Text);
 end;
 

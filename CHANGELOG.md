@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.5.0 — User guide, PGP Zip for RFC 9580 keys
+
+- **User guide:** Help > User Guide (and *User Guide* in the tray menu) opens a guide in your browser. **F1** opens
+  the page for the window you are in: the Zip Assistant, Options, a disk page and so on. The guide is plain HTML
+  installed next to the program (`help\`), so it works offline, and the same pages can go online.
+- **PGP Zip with RFC 9580 (version 6) keys:** the Zip Assistant now makes and opens archives for v6 keys too:
+  encrypted to v6 keys, signed with a v6 key, passphrase-only archives signed with a v6 key, and Sign Only. Inner
+  file names (also with accents and spaces) come back as they went in. As with messages, one archive goes either to
+  v6 keys or to GnuPG keys; mixing them is refused with a clear message.
+- **"(you)" in the Zip Assistant** is now a key of the same kind as the recipients: your default key if it fits,
+  otherwise your first key of that kind. If you have none, CryptLok warns you that you won't be able to open the
+  archive yourself, and lets you go on or go back.
+- **Signing key in the Zip Assistant** lists only your keys that can sign for those recipients: RFC 9580 (v6)
+  keys for v6 recipients, GnuPG keys for GnuPG recipients, with a note saying why. Before, a key of the other kind
+  could be picked and the archive failed at the last step.
+- **Mixed recipients are caught on the recipients page:** if the list holds both RFC 9580 (v6) keys and GnuPG keys,
+  the Zip Assistant says so when you click Next, instead of failing after you have chosen a signing key and a
+  save location.
+- **When it was signed:** the Text Viewer and the Zip viewer show the date and time of a good signature under
+  the "Good signature from" line (GnuPG and RFC 9580 keys).
+- **Unknown signing key:** when the key named in a signature is not on your keyring, the viewers now say in
+  amber "Signature NOT checked" and that the message may have been tampered with. An edited signature block
+  looks exactly like this (it names a key that does not exist), so CryptLok no longer makes it sound harmless.
+- **Damaged or tampered messages** now say so: "This message is damaged or was tampered with" instead of
+  GnuPG's own error ("mpi larger than indicated length", "CRC error" and so on), and a clear-signed text with a
+  damaged signature opens in red as "the signature is not valid". CryptLok checks the armor checksum itself, so
+  one changed letter is always caught. A damaged RFC 9580 message no longer claims your passphrase was wrong.
+- **Fixed:** a GnuPG archive of a file with a space in its name extracted as `my%20file.txt`.
+- **Fixed:** changing the passphrase of a GnuPG key could, now and then (about one time in eight), give the
+  encryption subkey the wrong passphrase, so messages to that key no longer opened with the new one. Each part of
+  the key is now changed on its own, straight through GnuPG's agent. If this happened to you, the subkey's
+  passphrase is the word `save`: change it again from Key Properties with `save` as the current passphrase.
+- **Fixed:** changing the passphrase of a post-quantum GnuPG key (with a Kyber subkey) failed with "Invalid
+  S-expression". GnuPG keeps the Kyber half of that subkey without a passphrase; CryptLok now changes only the
+  parts that carry one. The error messages of Change Passphrase are plainer too.
+- New key window: the post-quantum note now says plainly which key signs and that Kyber only encrypts.
+- **In tribute to CKT** (Cyber Knights Templar) and Imad R. Faiad, whose CKT builds kept classic PGP alive. A
+  line in Help > About says so.
+- For developers: `tools\run-tests.ps1` runs the whole test suite on throwaway keyrings; PhotoTest and PrepTest
+  no longer depend on old test data; new ZipV6Test.
+
 ## 0.4.2
 
 - **Signatures window:** on a key with a photo ID (common on older PGP keys), each signature showed up twice under

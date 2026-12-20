@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html" class="here">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>CryptLok User Guide</h1>
+<p class="lead">CryptLok is a Windows program for OpenPGP encryption in the style of the classic PGP Desktop:
+a key manager, clipboard and Current Window encryption from the tray, PGP Zip archives, self-decrypting archives,
+encrypted virtual disks and a shredder. It runs the GnuPG engine (included), plus Sequoia's <code>sq</code>
+(included) for RFC 9580 keys, so everything it makes is standard OpenPGP that other programs can read.</p>
+
+<h2>Contents</h2>
+<ul class="toc">
+  <li><a href="keys.html">Keys</a>: your key pairs and other people's keys</li>
+  <li><a href="rfc9580.html">Post-quantum and RFC 9580 keys</a>: the two kinds of keys and why they don't mix</li>
+  <li><a href="clipboard.html">Clipboard and Current Window</a>: encrypt and decrypt text in any program</li>
+  <li><a href="zip.html">Zip archives</a>: encrypted .pgp archives and self-decrypting .exe files</li>
+  <li><a href="disk.html">Encrypted disks</a>: VeraCrypt volumes that open with your key</li>
+  <li><a href="viewer.html">Viewer</a>: read an encrypted message without saving it</li>
+  <li><a href="files.html">Signature files, Shredder and Explorer</a></li>
+  <li><a href="keymgmt.html">Key Management</a>: backups, keyring location, passphrase caching</li>
+  <li><a href="options.html">Options</a></li>
+  <li><a href="troubleshooting.html">Questions and problems</a></li>
+</ul>
+
+<h2>Getting started</h2>
+<ol>
+  <li><b>Make your key pair.</b> <span class="ui">Keys &gt; New Key Pair...</span> (<kbd>Ctrl</kbd>+<kbd>N</kbd>).
+    Enter your name and email address and choose a passphrase you will remember: nobody can recover it for you.
+    If you are not sure which key type to pick, see <a href="keys.html#types">key types</a>.</li>
+  <li><b>Give people your public key.</b> Select your key and use <span class="ui">Keys &gt; Copy Public Key</span>
+    (paste it into a mail) or <span class="ui">Export Public Key...</span> (save it as a file).
+    Your public key is meant to be shared; your private key never leaves CryptLok.</li>
+  <li><b>Import their keys.</b> <span class="ui">File &gt; Import Keys...</span> (<kbd>Ctrl</kbd>+<kbd>I</kbd>)
+    reads <code>.asc</code>, <code>.gpg</code> and classic PGP <code>pubring.pkr</code>/<code>secring.skr</code>
+    files. A key someone pasted into a mail can be imported from the clipboard: copy it and choose
+    <span class="ui">Decrypt &amp; Verify</span> in the tray menu.</li>
+  <li><b>Back up your keyring.</b> <span class="ui">Key Management &gt; Backup Keyring</span>. Without a backup, a
+    broken disk means your private keys, and everything encrypted to them, are gone.</li>
+  <li><b>Encrypt something.</b> Write a message, copy it, then use the tray icon:
+    <span class="ui">Clipboard &gt; Encrypt</span>. Or open <span class="ui">Zip</span> to encrypt files.</li>
+</ol>
+
+<h2>Where things are</h2>
+<p>The main window has a sidebar with <b>Keys</b>, <b>Zip</b>, <b>Disk</b>, <b>Viewer</b> and
+<b>Key Management</b>. The tray icon (the padlock next to the clock) holds the clipboard commands, Current Window,
+your disks and <span class="ui">Clear Passphrase Cache</span>. Closing the window with X keeps CryptLok in the tray
+(you can change that in <a href="options.html">Options</a>); <span class="ui">File &gt; Exit</span> really quits.</p>
+<p>Press <kbd>F1</kbd> in any CryptLok window to open the page of this guide that belongs to it.</p>
+
+<h2>About these pages</h2>
+<p>This guide is installed with CryptLok (in the <code>help</code> folder next to the program) and opens in your
+browser; it works without an internet connection. It describes CryptLok 0.5.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

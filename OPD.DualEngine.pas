@@ -498,11 +498,48 @@ begin
   Result := ByKey(ASigner).SignText(AText, ASigner, APassphrase);
 end;
 
+const
+  DAMAGED_TEXT = 'This message is damaged or was tampered with, so it can''t be read. Ask the sender for a new copy.';
+
+{ What the engines' parser errors look like when the message itself was changed or cut short }
+function IsDamageError(const AErr: string): Boolean;
+const
+  Marks: array[0..13] of string = ('invalid packet', 'mpi larger', 'too short', 'CRC error', 'invalid armor',
+    'premature', 'unknown version', 'invalid radix64', 'malformed', 'unexpected', 'Bad data', 'truncated',
+    'invalid character', 'packet parse');
+var
+  M: string;
+begin
+  Result := False;
+  for M in Marks do
+    if ContainsText(AErr, M) then Exit(True);
+end;
+
+{ A damaged message: a clear-signed text is still shown, with its signature reported as not valid (the viewer
+  turns red); anything else can't be read at all. }
+function DamagedResult(const AText: string): TCryptoResult;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  if AText.Contains('-----BEGIN PGP SIGNED MESSAGE') then
+  begin
+    Result.Ok := True;
+    Result.Sig := ssBad;
+    Result.Text := ClearSignedBody(AText);
+  end
+  else
+    Result.Error := DAMAGED_TEXT;
+end;
+
 function TDualEngine.DecryptText(const AText: string; const APassphrase: TBytes): TCryptoResult;
 var
   E: IKeyEngine;
   R2: TCryptoResult;
+  K: TKeyInfo;
+  Why: string;
 begin
+  { a changed letter in armored text: its checksum no longer fits (the engines' own errors for it are cryptic) }
+  if ArmorDamaged(TEncoding.UTF8.GetBytes(AText)) then
+    Exit(DamagedResult(AText));
   E := ForMessage(TEncoding.UTF8.GetBytes(AText));
   Result := E.DecryptText(AText, APassphrase);
   { something the packet scan couldn't see into (e.g. a compressed signed message) that GnuPG can't read either:
@@ -514,6 +551,19 @@ begin
     if R2.Ok then
       Result := R2;
   end;
+  if Result.Ok or (Result.Sig in [ssBad, ssGood, ssExpired]) then
+    Exit;
+  if not Result.WrongPassphrase and IsDamageError(Result.Error) then
+    Exit(DamagedResult(AText));
+  { a clear-signed text whose signature no engine could even read is a bad signature, not an error }
+  if not Result.WrongPassphrase and AText.Contains('-----BEGIN PGP SIGNED MESSAGE') then
+    Exit(DamagedResult(AText));
+  { sq says "wrong password" for a damaged v6 message too (RFC 9580 armor has no checksum): if the passphrase
+    opens one of your v6 keys, the passphrase was right and the message is what is wrong }
+  if Result.WrongPassphrase and (E = FSq) and (Length(APassphrase) > 0) then
+    for K in FSq.ListKeys do
+      if K.HasSecret and FSq.CheckPassphrase(K.Fingerprint, APassphrase, Why) then
+        Exit(DamagedResult(AText));
 end;
 
 function TDualEngine.MessageRecipients(const AText: string): TArray<string>;
@@ -551,22 +601,52 @@ function TDualEngine.EncryptFileAdv(const AInFile, AOutFile, AInnerName: string;
   const ARecipients: TArray<string>; const ASigner: string;
   const ASignerPass, ASymPass: TBytes; ACompress: Boolean): TCryptoResult;
 var
-  R: string;
-  V6: Boolean;
+  E: IKeyEngine;
+  Err: string;
 begin
-  V6 := (ASigner <> '') and IsSqKey(ASigner);
-  for R in ARecipients do
-    V6 := V6 or IsSqKey(R);
-  if V6 then
-    Result := FSq.EncryptFileAdv(AInFile, AOutFile, AInnerName, ARecipients, ASigner, ASignerPass, ASymPass, ACompress)
-  else
-    Result := FGpg.EncryptFileAdv(AInFile, AOutFile, AInnerName, ARecipients, ASigner, ASignerPass, ASymPass,
-      ACompress);
+  { PGP Zip: the same routing as every other message (v6 recipients / signer = Sequoia, mixed = refused); a
+    passphrase-only archive without a v6 signer stays with GnuPG }
+  E := ForRecipients(ARecipients, ASigner, Err);
+  if E = nil then
+  begin
+    FillChar(Result, SizeOf(Result), 0);
+    Result.Error := Err;
+    Exit;
+  end;
+  Result := E.EncryptFileAdv(AInFile, AOutFile, AInnerName, ARecipients, ASigner, ASignerPass, ASymPass, ACompress);
 end;
 
 function TDualEngine.DecryptFileEx(const AInFile, AOutFile: string; const APassphrase: TBytes): TCryptoResult;
+var
+  E: IKeyEngine;
+  R2: TCryptoResult;
+  SqOut: string;
 begin
-  Result := ForFile(AInFile).DecryptFileEx(AInFile, AOutFile, APassphrase);
+  E := ForFile(AInFile);
+  Result := E.DecryptFileEx(AInFile, AOutFile, APassphrase);
+  { a passphrase archive signed by an RFC 9580 key: sq writes the old (SKESK v4 / SEIPD v1) wrapper even then, so
+    nothing outside says v6 and GnuPG opens it, but can't check the v6 signature inside.  When the signer is a key
+    Sequoia holds, let Sequoia open it again (into a separate file, so GnuPG's result stays if that fails). }
+  if (E = FGpg) and (FSq <> nil) and Result.Ok and (Result.Sig = ssNoKey) and (Result.SignerKeyId <> '') and
+     IsSqKey(Result.SignerKeyId) then
+  begin
+    SqOut := AOutFile + '.sq';
+    R2 := FSq.DecryptFileEx(AInFile, SqOut, APassphrase);
+    if R2.Ok and (R2.Sig <> ssNoKey) then
+    begin
+      SecureDeleteFile(AOutFile);
+      if RenameFile(SqOut, AOutFile) then
+        Result := R2
+      else
+      begin
+        SecureDeleteFile(SqOut);
+        Result.Ok := False;
+        Result.Error := 'Could not write ' + AOutFile;
+      end;
+    end
+    else
+      SecureDeleteFile(SqOut);
+  end;
 end;
 
 function TDualEngine.ExportPublicKey(const AFingerprint: string): TCryptoResult;

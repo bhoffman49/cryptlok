@@ -181,6 +181,7 @@ type
     procedure ExitClick(Sender: TObject);
     procedure RestartApp;
     procedure AboutClick(Sender: TObject);
+    procedure UserGuideClick(Sender: TObject);
     procedure ColumnToggle(Sender: TObject);
     procedure ToggleRow(AIndex: Integer);
     procedure DoShowAuto(Sender: TObject);
@@ -202,7 +203,7 @@ implementation
 
 uses
   System.StrUtils, System.Math, System.IOUtils, System.IniFiles, Winapi.CommCtrl, Vcl.Clipbrd, OPD.ImportDialog, OPD.RecipientDialog,
-  OPD.KeyDialogs, OPD.ZipWizard, OPD.ZipViewer, OPD.AboutDialog, OPD.ShellDialog, OPD.ShredDialog, OPD.WipeDialog, OPD.ViewerDialog, OPD.OptionsDialog, OPD.PrefsDialog, OPD.MasterKeys, OPD.SigFiles, OPD.PassCache;
+  OPD.KeyDialogs, OPD.ZipWizard, OPD.ZipViewer, OPD.AboutDialog, OPD.ShellDialog, OPD.ShredDialog, OPD.WipeDialog, OPD.ViewerDialog, OPD.OptionsDialog, OPD.PrefsDialog, OPD.MasterKeys, OPD.SigFiles, OPD.PassCache, OPD.Help;
 
 const
   SIDE_BG = $002C2A28;
@@ -609,6 +610,8 @@ begin
   FBandButton.OnClick := CreateDiskClick;
   FBandButton.Visible := False;
   BuildMenu;
+  HelpKeyword := HELP_KEYS;                     { F1: the page of the sidebar section, see SelectPage }
+  Application.OnMessage := THelpHandler.AppMessage;
   FListMenu := TPopupMenu.Create(Self);
   AddCtx('Key &Properties...', PropsClick);
   AddCtx('Copy &Public Key', CopyKeyClick);
@@ -730,8 +733,12 @@ begin
     else if LowerCase(ParamStr(I)) = '/dlg:viewerbad' then
       ShowTextViewer(Self, 'CryptLok Viewer - demo', 'WARNING: the signature is not valid. The text may have been changed.',
         'The signing test because we need it done. But then someone changed it.', False, True)
+    else if LowerCase(ParamStr(I)) = '/dlg:viewernokey' then
+      ShowTextViewer(Self, 'CryptLok Viewer - demo', 'Signature NOT checked: signed by unknown key 0xBAB49CB9, which is not on your keyring' +
+        sLineBreak + 'The message may have been tampered with, or the signer''s public key is missing.', 'Demo text.', False, False, True)
     else if LowerCase(ParamStr(I)) = '/dlg:viewer' then
-      ShowTextViewer(Self, 'CryptLok Viewer - demo', 'Good signature from Claude Test Key <claude@example.org>',
+      ShowTextViewer(Self, 'CryptLok Viewer - demo', 'Good signature from Claude Test Key <claude@example.org>' + sLineBreak +
+        'Signed on ' + FormatDateTime('dddd, mmmm d, yyyy "at" h:nn AM/PM', Now),
         'This is demo text shown in the Viewer.' + sLineBreak + sLineBreak + 'Line three, with unicode: caf' + #$00E9 + ' ' + #$2713, True, False)
     else if LowerCase(ParamStr(I)).StartsWith('/viewfile:') then
       OpenZipFile(Self, FEngine, Copy(ParamStr(I), 11, MaxInt), True)
@@ -1054,6 +1061,9 @@ begin
   Mi(K, '&Sign Key...', SignKeyClick);
   Mi(K, '-');
   Mi(K, '&Delete...', DeleteKeyClick, ShortCut(VK_DELETE, []));
+  { F1 (caught in Application.OnMessage, see OPD.Help): the page for the window in front, here the section }
+  Mi(H, '&User Guide', UserGuideClick, VK_F1);
+  Mi(H, '-');
   Mi(H, '&About ' + APP_NAME, AboutClick);
   Menu := FMenu;
 end;
@@ -1324,12 +1334,15 @@ end;
 procedure TMainForm.SelectPage(ASection, AItem: Integer);
 const
   Titles: array[0..4] of string = ('Keys', 'Zip', 'Disk', 'Viewer', 'Key Management');
+  HelpPages: array[0..4] of string = (HELP_KEYS, HELP_ZIP, HELP_DISK, HELP_VIEWER, HELP_KEYMGMT);
   KeyMgmtPages: array[0..1] of string = ('Backup Keyring', 'Keyring Location');
   KeyPages: array[0..2] of string = ('All Keys', 'My Private Keys', 'Search for Keys');
   DiskPages: array[0..1] of string = ('New Virtual Disk', 'My Disks');
 var
   T: string;
 begin
+  if (ASection >= 0) and (ASection <= High(HelpPages)) then
+    HelpKeyword := HelpPages[ASection];      { F1 / Help > User Guide open this section's page }
   FList.Visible := False;
   FEmpty.Visible := False;
   FPlaceholder.Visible := False;
@@ -2014,6 +2027,7 @@ begin
   Mi('E&xit ' + APP_NAME, ExitClick);
   Mi('-');
   Mi('&About ' + APP_NAME, AboutClick);
+  Mi('User &Guide', UserGuideClick);
   Mi('-');
   M := Mi('&Open ' + APP_NAME, TrayOpen);
   M.Default := True;
@@ -2050,6 +2064,15 @@ begin
   FTray.PopupMenu := FTrayMenu;
   FTray.OnDblClick := TrayOpen;
   FTray.Visible := True;
+end;
+
+procedure TMainForm.UserGuideClick(Sender: TObject);
+begin
+  { from the tray: the contents page; from the main window: the page of the section you are in }
+  if (Sender is TMenuItem) and (TMenuItem(Sender).GetParentMenu = FTrayMenu) then
+    ShowHelp(HELP_INDEX)
+  else
+    ShowHelp(HelpKeyword);
 end;
 
 procedure TMainForm.AboutClick(Sender: TObject);

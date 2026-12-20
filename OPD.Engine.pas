@@ -246,6 +246,7 @@ type
     function RunText(const AArgs: array of string; out AOut, AErr: string): Integer;
     procedure EnsureAgentConfig;
     function RunGpgconf(const AArgs: array of string; out AOut, AErr: string): Boolean;
+    function RunConnectAgent(const AScript: TBytes; out AOut, AErr: string): Boolean;
     function ParseColons(const AText: string): TKeyInfoArray;
     procedure MarkSecrets(var AKeys: TKeyInfoArray);
   public
@@ -693,6 +694,37 @@ begin
   Result := TEncoding.UTF8.GetString(Bytes);
 end;
 
+{ gpg's status lines escape spaces, '%' and control characters as %HH (bytes, UTF-8), e.g. PLAINTEXT file names. }
+function UnescapeStatus(const S: string): string;
+var
+  Bytes, Raw: TBytes;
+  I, N, V: Integer;
+begin
+  if Pos('%', S) = 0 then
+    Exit(S);
+  Raw := TEncoding.UTF8.GetBytes(S);
+  SetLength(Bytes, Length(Raw));
+  N := 0;
+  I := 0;
+  while I < Length(Raw) do
+  begin
+    if (Raw[I] = Ord('%')) and (I + 2 < Length(Raw)) and
+       TryStrToInt('$' + Chr(Raw[I + 1]) + Chr(Raw[I + 2]), V) then
+    begin
+      Bytes[N] := V;
+      Inc(I, 3);
+    end
+    else
+    begin
+      Bytes[N] := Raw[I];
+      Inc(I);
+    end;
+    Inc(N);
+  end;
+  SetLength(Bytes, N);
+  Result := TEncoding.UTF8.GetString(Bytes);
+end;
+
 procedure SplitUserId(const AUid: string; out AName, AEmail: string);
 var
   P, Q: Integer;
@@ -783,6 +815,21 @@ begin
   try
     FExe := ExtractFilePath(Saved) + 'gpgconf.exe';
     Result := FileExists(FExe) and Run(AArgs, nil, AOut, AErr, Code);
+  finally
+    FExe := Saved;
+  end;
+end;
+
+{ gpg-connect-agent with a script on stdin: talks to gpg-agent directly (the same agent, same home) }
+function TGpgEngine.RunConnectAgent(const AScript: TBytes; out AOut, AErr: string): Boolean;
+var
+  Saved: string;
+  Code: Integer;
+begin
+  Saved := FExe;
+  try
+    FExe := ExtractFilePath(Saved) + 'gpg-connect-agent.exe';
+    Result := FileExists(FExe) and Run([], AScript, AOut, AErr, Code);
   finally
     FExe := Saved;
   end;
@@ -1265,7 +1312,8 @@ begin
   if FExe = '' then
     Exit;
   CmdLine := QuoteArg(FExe) + ' --homedir ' + QuoteArg(FHome);
-  if not SameText(ExtractFileName(FExe), 'gpgconf.exe') then
+  { gpg's own options; gpgconf and gpg-connect-agent don't take them }
+  if not (SameText(ExtractFileName(FExe), 'gpgconf.exe') or SameText(ExtractFileName(FExe), 'gpg-connect-agent.exe')) then
     CmdLine := CmdLine + ' --no-tty --batch';
   for A in AArgs do
     CmdLine := CmdLine + ' ' + QuoteArg(A);
@@ -2352,7 +2400,7 @@ begin
         { [GNUPG:] PLAINTEXT <fmt> <timestamp> <name, may contain spaces> }
         F := TrimRight(Line).Split([' '], 5);
         if Length(F) >= 5 then
-          Result.Text := F[4];
+          Result.Text := UnescapeStatus(F[4]);     { "my%20file.txt" -> "my file.txt" }
       end;
     if FileExists(AOutFile) and ((Code = 0) or (Result.Sig <> ssNone)) then
       Result.Ok := (Code = 0) or (Result.Sig <> ssNone);
@@ -2675,37 +2723,168 @@ begin
   Result.Text := Fpr;
 end;
 
+(* The bytes as %XX for every byte but A-Z a-z 0-9, so gpg-connect-agent's ${unpercent ...} gives them back exactly
+  (a plain "/let" would drop leading spaces) *)
+function PercentBytes(const ABytes: TBytes): string;
+var
+  B: Byte;
+begin
+  Result := '';
+  for B in ABytes do
+    if AnsiChar(B) in ['A'..'Z', 'a'..'z', '0'..'9'] then
+      Result := Result + Char(B)
+    else
+      Result := Result + '%' + IntToHex(B, 2);
+end;
+
 function TGpgEngine.ChangePassphrase(const AFingerprint: string; const AOld, ANew: TBytes): TCryptoResult;
 var
+  Grips, AllGrips: TArray<string>;
+  Lines: TArray<string>;
+  L, Rec, G, Head, Script, O, E: string;
+  F, T: TArray<string>;
+  Oks: Integer;
   Input: TBytes;
-  Prefix, Suffix: TBytes;
-  O, E: string;
-  Code: Integer;
+
+  { the agent's own words from the first ERR line ("Bad passphrase", ...), for a readable message }
+  function AgentError: string;
+  var
+    X: string;
+    P: Integer;
+  begin
+    Result := '';
+    for X in O.Split([#10]) do
+      if X.Trim.StartsWith('ERR') then
+      begin
+        Result := X.Trim;
+        P := Pos(' ', Result);                       { past "ERR" }
+        if P > 0 then Result := Trim(Copy(Result, P + 1, MaxInt));
+        P := Pos(' ', Result);                       { past the error number }
+        if P > 0 then Result := Trim(Copy(Result, P + 1, MaxInt));
+        Result := StringReplace(Result, '<GPG Agent>', '', [rfIgnoreCase]).Trim;
+        Exit;
+      end;
+    if Result = '' then Result := Trim(E);
+  end;
+
+  { one gpg-connect-agent session: the passphrases as variables answered by name (PASSPHRASE = the current one,
+    NEW_PASSPHRASE = the new one), then one PASSWD line per secret key part.  True when every line answered OK. }
+  function Session(const ACommand: string): Boolean;
+  var
+    Cmd: string;
+  begin
+    Script := Head;
+    for Cmd in Grips do
+      Script := Script + ACommand + ' ' + Cmd + #10;
+    Script := Script + '/bye' + #10;
+    Input := TEncoding.ASCII.GetBytes(Script);
+    try
+      Result := RunConnectAgent(Input, O, E);
+    finally
+      WipeBytes(Input);
+      WipeString(Script);
+    end;
+    Oks := 0;
+    for Cmd in O.Split([#10]) do
+    begin
+      if Cmd.Trim.StartsWith('ERR') then
+        Result := False;
+      if Cmd.Trim = 'OK' then
+        Inc(Oks);
+    end;
+    { the OPTION line and every PASSWD line answer OK }
+    Result := Result and (Oks = Length(Grips) + 1);
+  end;
+
 begin
   FillChar(Result, SizeOf(Result), 0);
-  { gpg reads --passphrase-fd only once (old and new would be the same), so the key editor is
-    driven through its command channel: "passwd", old passphrase, new passphrase, "save". }
-  Prefix := TEncoding.ASCII.GetBytes('passwd' + #10);
-  Suffix := TEncoding.ASCII.GetBytes('save' + #10);
-  SetLength(Input, Length(Prefix) + Length(AOld) + 1 + Length(ANew) + 1 + Length(Suffix));
-  Move(Prefix[0], Input[0], Length(Prefix));
-  if Length(AOld) > 0 then Move(AOld[0], Input[Length(Prefix)], Length(AOld));
-  Input[Length(Prefix) + Length(AOld)] := 10;
-  if Length(ANew) > 0 then Move(ANew[0], Input[Length(Prefix) + Length(AOld) + 1], Length(ANew));
-  Input[Length(Prefix) + Length(AOld) + 1 + Length(ANew)] := 10;
-  Move(Suffix[0], Input[Length(Prefix) + Length(AOld) + 1 + Length(ANew) + 1], Length(Suffix));
+  { Not through "gpg --edit-key ... passwd": that asks the agent for each key part in turn, handing the passphrases
+    from the primary key to the subkeys in short-lived agent cache entries.  With CryptLok's no-caching agent
+    (max-cache-ttl 0) the agent's housekeeping sometimes clears them in between, the agent asks again, and a fixed
+    answer script then gave the subkey the wrong passphrase (the word "save").  So each key part is changed on its
+    own, through gpg-connect-agent, with the old and new passphrase answered by name. }
+  SetLength(Grips, 0);
+  SetLength(AllGrips, 0);
+  Rec := '';
+  if RunText(['--list-secret-keys', '--with-colons', '--with-keygrip', AFingerprint], O, E) = 0 then
+  begin
+    Lines := O.Split([#10]);
+    for L in Lines do
+    begin
+      F := L.Trim.Split([':']);
+      if Length(F) < 10 then Continue;
+      if (F[0] = 'sec') or (F[0] = 'ssb') then
+      begin
+        Rec := F[0];
+        { field 15: '#' = no secret part here (a stub), '>' = on a smartcard }
+        if (Length(F) > 14) and ((F[14].StartsWith('#')) or (F[14].StartsWith('>'))) then
+          Rec := '';
+      end
+      else if (F[0] = 'grp') and (Rec <> '') then
+      begin
+        { a composite post-quantum subkey (e.g. Kyber + X25519) lists one keygrip per half: "grip1,grip2" }
+        for G in F[9].Split([',']) do
+          if G.Trim <> '' then
+            AllGrips := AllGrips + [G.Trim];
+        Rec := '';
+      end
+      else if (F[0] = 'pub') or (F[0] = 'sub') then
+        Rec := '';
+    end;
+  end;
+  { only the parts that carry a passphrase: GnuPG keeps the Kyber half of a post-quantum subkey unprotected (the
+    X25519 half and the primary key hold the passphrase), and the agent refuses PASSWD on it.  KEYINFO says
+    "P" (protected) or "C" (clear) for each part on disk. }
+  if Length(AllGrips) > 0 then
+  begin
+    Script := '';
+    for G in AllGrips do
+      Script := Script + 'KEYINFO ' + G + #10;
+    Script := Script + '/bye' + #10;
+    Input := TEncoding.ASCII.GetBytes(Script);
+    try
+      RunConnectAgent(Input, O, E);
+    finally
+      WipeBytes(Input);
+    end;
+    for L in O.Split([#10]) do
+    begin
+      T := L.Trim.Split([' ']);
+      { S KEYINFO <grip> <type> <serialno> <idstr> <cached> <protection> ... }
+      if (Length(T) > 7) and (T[0] = 'S') and (T[1] = 'KEYINFO') and (T[3] = 'D') and (T[7] = 'P') then
+        Grips := Grips + [T[2]];
+    end;
+  end;
+  if Length(Grips) = 0 then
+  begin
+    Result.Error := IfThen(Length(AllGrips) = 0, 'This key has no secret part on this computer.',
+      'This key has no passphrase to change.');
+    Exit;
+  end;
+
+  Head := '/subst' + #10 +
+    '/let oldpw ${unpercent ' + PercentBytes(AOld) + '}' + #10 +
+    '/let newpw ${unpercent ' + PercentBytes(ANew) + '}' + #10 +
+    '/nosubst' + #10 +
+    '/definq PASSPHRASE oldpw' + #10 +
+    '/definq NEW_PASSPHRASE newpw' + #10 +
+    'OPTION pinentry-mode=loopback' + #10;
   try
-    if Run(['--pinentry-mode', 'loopback', '--command-fd', '0', '--status-fd', '1', '--edit-key',
-      AFingerprint], Input, O, E, Code) and (Code = 0) and not ContainsText(E, 'error changing passphrase') then
+    { check the current passphrase on every part first, so a wrong one changes nothing }
+    if not Session('PASSWD --verify') then
+    begin
+      Result.WrongPassphrase := ContainsText(O, 'Bad passphrase');
+      Result.Error := IfThen(Result.WrongPassphrase, 'The current passphrase is wrong.', 'GnuPG could not check the current ' +
+        'passphrase: ' + AgentError + '. Nothing was changed.');
+      Exit;
+    end;
+    if Session('PASSWD') then
       Result.Ok := True
     else
-    begin
-      Result.WrongPassphrase := ContainsText(E, 'Bad passphrase');
-      Result.Error := IfThen(Result.WrongPassphrase, 'Wrong passphrase', GpgReason(E));
-    end;
+      Result.Error := 'GnuPG stopped part way: ' + AgentError + '. Some parts of the key may now use the new ' +
+        'passphrase and others the old one: try the change again with each.';
   finally
-    WipeBytes(Input);
-    WipeBytes(Prefix);
+    WipeString(Head);
   end;
 end;
 

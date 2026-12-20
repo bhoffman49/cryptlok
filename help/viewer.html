@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viewer - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html" class="here">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Viewer</h1>
+<p class="lead">The Viewer reads an encrypted or signed message in a window, with the signature check, without
+saving the decrypted text to disk.</p>
+<ul>
+  <li><span class="ui">Viewer &gt; Open File...</span>: a text file such as <code>.asc</code>, <code>.pgp</code> or
+    <code>.gpg</code>. Binary files and archives open in the <a href="zip.html">Zip</a> window instead.</li>
+  <li><span class="ui">Viewer &gt; View Clipboard</span>: a message you copied.</li>
+</ul>
+<p>The Text Viewer shows who signed the message and whether the signature is good, and, under that, when it was
+signed (shown only for a good signature, in your own time zone). If it says <b>Signature NOT checked</b> (in
+amber), the key named in the signature is not on your keyring: either you don't have the signer's public key yet,
+or the signature was tampered with. Import the signer's key and check again before you trust the text.
+Long lines are wrapped.
+When you close it, the text is gone; copy it first if you need it elsewhere.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

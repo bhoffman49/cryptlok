@@ -62,8 +62,10 @@ All artwork is original or licensed; no vendor logos or artwork are used. Writte
   export, delete, encrypt to them, verify their signatures, and make your own (New Key Pair > Key type "RFC 9580: ..."),
   decrypt, sign and change the passphrase. GnuPG can't read these keys, so CryptLok uses a second engine for them,
   Sequoia's `sq` (bundled). Both keyrings show as one list. A message goes either to RFC 9580 keys or to GnuPG keys,
-  not both. Trust levels work for v6 keys too (also set in Sequoia's web of trust). Not yet for v6 keys: PGP Zip,
-  key signing, extra user IDs and photos.
+  not both. Trust levels work for v6 keys too (also set in Sequoia's web of trust). PGP Zip works with v6 keys too
+  (0.5). Not yet for v6 keys: key signing, extra user IDs and photos.
+- **User guide** (0.5) — Help > User Guide or F1 opens plain HTML pages (in `help\`, installed next to the program)
+  in your browser; F1 opens the page for the window you are in. The same pages work online.
 - **Key Management** (sidebar): Backup Keyring saves keys, trust and settings to one .zip (and restores one); Keyring
   Location keeps the keyring in any folder, e.g. on a USB stick (copied, checked with GnuPG, then CryptLok restarts).
 - **Passphrase caching** (Tools > Options > Passphrase): off, while logged on, or for a set time; only passphrases that
@@ -81,7 +83,7 @@ All artwork is original or licensed; no vendor logos or artwork are used. Writte
   Not done yet: passphrase-only + signing, Sign Only.
 
 ## Installing
-Run `CryptLok-Setup-0.4.2.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
+Run `CryptLok-Setup-0.5.0.exe`. Windows 10/11, 64-bit. GnuPG 2.5 is included (in `GnuPG\bin` next to the program),
 and Sequoia `sq` 1.5.0 for RFC 9580 keys (in `Sequoia`), so nothing else is needed except VeraCrypt for the Disk
 pages. What's new: `CHANGELOG.md`.
 
@@ -89,7 +91,7 @@ pages. What's new: `CHANGELOG.md`.
 times it is downloaded. Click **More info**, check the publisher/file name, then **Run anyway**. Before that, check
 that the download is the real one: compare its SHA-256 with `SHA256SUMS.txt` published next to it. In PowerShell:
 
-    Get-FileHash .\CryptLok-Setup-0.4.2.exe
+    Get-FileHash .\CryptLok-Setup-0.5.0.exe
 
 The hash printed must match the one in `SHA256SUMS.txt` (case does not matter). If it does not, delete the file.
 
@@ -118,7 +120,12 @@ AppData redirected to a private folder.
 Installer: copy the GnuPG 2.5 runtime (the `bin` folder of a GnuPG/Gpg4win install) to `pgp-samples\bin` and the
 Sequoia runtime (`sq.exe`, `libcrypto-4-x64.dll`, `libssl-4-x64.dll`, `libsqlite3-0.dll` from the MSYS2 ucrt64
 packages sequoia-sq 1.5.0, openssl 4.1.0, sqlite 3.54.1) to `pgp-samples\sequoia`, then run
-`installer\build-installer.cmd` (Inno Setup 6). `build.cmd` also copies the Sequoia runtime to `out\Sequoia`.
+`installer\build-installer.cmd` (Inno Setup 6). `build.cmd` also copies the Sequoia runtime to `out\Sequoia` and the
+user guide to `out\help`.
+
+Tests: `powershell -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Build` builds the test programs in `tools\` and
+runs them all on throwaway keyrings in `%TEMP%` (never your own keyring). `-Disk` adds the VeraCrypt test,
+`-NoClipboard` skips the clipboard tests. `tools\AboutShot.exe <out.png>` draws the About window into a picture.
 
 ## Command-line switches (testing aids)
 `/home:<dir>`, `/import:<file;file>`, `/clip:<encrypt|sign|encryptsign|decrypt|clear>`,
@@ -133,6 +140,8 @@ Publish both files together.
 
 ## Credits
 - **Astro** suggested keyring backup, keyring location and passphrase caching (0.2.0).
+- **In tribute to CKT** (Cyber Knights Templar) and **Imad R. Faiad**, whose CKT builds kept classic PGP alive.
+  CryptLok follows the same idea: keep the PGP way of working usable.
 
 ## Decisions
 - **No email-client integration** (the old Messaging/proxy feature). It was fragile in the original product and modern

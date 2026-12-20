@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encrypted disks - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html" class="here">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Encrypted disks</h1>
+<p class="lead">The Disk pages make encrypted virtual disks: a file that appears as a drive letter when you open
+it with your key. CryptLok uses <a href="https://veracrypt.fr/">VeraCrypt</a> for the disk itself (free, installed
+separately: it needs a driver, which CryptLok will never install).</p>
+
+<h2>A new disk</h2>
+<p><span class="ui">Disk &gt; New Virtual Disk</span>: enter a <span class="ui">Name</span>, where to keep the disk
+file, the drive letter (<span class="ui">Mount as</span>), the size, the format (exFAT or FAT) and the encryption.
+Under <span class="ui">User Access</span>, add the keys that may open it (<span class="ui">Add User Key...</span>).
+The disk opens with the passphrase of any key listed there.</p>
+<p>CryptLok makes a random key file for the disk and encrypts it to those keys: it is the small
+<code>&lt;disk&gt;.hc.key.gpg</code> file next to the disk. <b>Keep it with the disk</b>: without it the disk can't
+be opened.</p>
+
+<h2>Opening and closing</h2>
+<p><span class="ui">Disk &gt; My Disks</span> lists your disks: <span class="ui">Mount...</span> asks for the
+passphrase and opens the disk as a drive; <span class="ui">Unmount</span> closes it. The tray menu has the same
+under <span class="ui">Disks</span>. <span class="ui">Add Existing...</span> adds a disk made on another computer.</p>
+<p>Disks work with GnuPG keys and RFC 9580 keys, one kind per disk.</p>
+
+<h2>VeraCrypt</h2>
+<p>CryptLok looks for VeraCrypt in Program Files. A portable VeraCrypt works too: choose its folder in
+<a href="options.html">Options &gt; Disk</a> (Windows asks for administrator permission when the portable version
+mounts a disk). Without VeraCrypt, CryptLok offers the download page.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

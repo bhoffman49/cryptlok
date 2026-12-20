@@ -39,6 +39,9 @@ function WithMasterKeysIn(const AEngine: IKeyEngine; const AKeys: TKeyInfoArray;
 function LoadDefaultKey(const AEngine: IKeyEngine): string;
 procedure SaveDefaultKey(const AEngine: IKeyEngine; const AFingerprint: string);
 function OwnKeyFingerprint(const AEngine: IKeyEngine; const AKeys: TKeyInfoArray): string;
+{ Your own key of one kind (AV6: RFC 9580 / Sequoia, else GnuPG), for a message that can only hold keys of that kind:
+  the default key when it is of that kind, else the first usable private key of that kind ('' when you have none). }
+function OwnKeyOfKind(const AEngine: IKeyEngine; const AKeys: TKeyInfoArray; AV6: Boolean): string;
 
 var
   { your default key (OwnKeyFingerprint), kept up to date by the main window each time it lists the keys }
@@ -136,7 +139,7 @@ begin
   V := '';
   if Add then
   begin
-    { the file version is 0.4.2.0; the messages say 0.4.2 }
+    { the file version is 0.5.0.0; the messages say 0.5.0 }
     P := AppVersionText.Split(['.']);
     if (Length(P) = 4) and (P[3] = '0') then
       V := 'CryptLok ' + P[0] + '.' + P[1] + '.' + P[2]
@@ -240,6 +243,22 @@ begin
         Exit(K.Fingerprint);
   for K in AKeys do
     if K.HasSecret and KeyUsable(K) then
+      Exit(K.Fingerprint);
+end;
+
+function OwnKeyOfKind(const AEngine: IKeyEngine; const AKeys: TKeyInfoArray; AV6: Boolean): string;
+var
+  Want: string;
+  K: TKeyInfo;
+begin
+  Result := '';
+  Want := LoadDefaultKey(AEngine);
+  if Want <> '' then
+    for K in AKeys do
+      if K.HasSecret and (K.IsV6 = AV6) and SameText(K.Fingerprint, Want) and KeyUsable(K) then
+        Exit(K.Fingerprint);
+  for K in AKeys do
+    if K.HasSecret and (K.IsV6 = AV6) and KeyUsable(K) then
       Exit(K.Fingerprint);
 end;
 

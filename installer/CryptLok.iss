@@ -5,7 +5,7 @@
 ; Never touched by install or uninstall: %USERPROFILE%\.cryptlok (your keyring and settings).
 
 #define AppName "CryptLok"
-#define AppVersion "0.4.2"
+#define AppVersion "0.5.0"
 #define AppPublisher "Level103"
 #define AppURL "https://www.level103.com"
 #define GpgSource "..\pgp-samples\bin"
@@ -48,6 +48,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "explorer"; Description: "Add CryptLok to &Explorer (right-click Encrypt, Shred, Sign and Verify; .sig file type and icon)"; GroupDescription: "Explorer:"
 
+[InstallDelete]
+; the guide is replaced as a whole on every install, so a page that a newer version drops does not linger
+Type: filesandordirs; Name: "{app}\help"
+
 [Files]
 Source: "..\out\CryptLok.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; GnuPG runtime: the program looks for GnuPG\bin\gpg.exe next to itself first
@@ -57,6 +61,8 @@ Source: "{#SqSource}\sq.exe"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
 Source: "{#SqSource}\libcrypto-4-x64.dll"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
 Source: "{#SqSource}\libssl-4-x64.dll"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
 Source: "{#SqSource}\libsqlite3-0.dll"; DestDir: "{app}\Sequoia"; Flags: ignoreversion
+; the user guide (Help > User Guide, F1): plain HTML pages opened in the browser
+Source: "..\help\*"; DestDir: "{app}\help"; Flags: ignoreversion recursesubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\NOTICE"; DestDir: "{app}"; DestName: "NOTICE.txt"; Flags: ignoreversion
 Source: "..\ART-LICENSE.md"; DestDir: "{app}"; DestName: "ART-LICENSE.txt"; Flags: ignoreversion
@@ -69,6 +75,7 @@ Source: "SQLite-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\CryptLok.exe"
+Name: "{group}\{#AppName} User Guide"; Filename: "{app}\help\index.html"
 Name: "{group}\Licence and notices"; Filename: "{app}\THIRD-PARTY.txt"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\CryptLok.exe"; Tasks: desktopicon

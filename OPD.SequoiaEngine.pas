@@ -35,6 +35,8 @@ type
     function TrustFile: string;
     function V6Only(const AFileName, AOutFile: string; out ACerts: TArray<string>): Boolean;
     function Verify(const AArgs: TArray<string>; const AScanFile: string): TCryptoResult;
+    function LiteralFileName(const AInFile: string; const APassphrase: TBytes): string; overload;
+    function LiteralFileName(const AInFile: string; const APassphrase: TBytes; out ASignedOn: TDateTime): string; overload;
   public
     constructor Create(const AHomeDir: string = ''; const AExe: string = '');
     { the cert file sq keeps for a fingerprint ('' when it is not there) }
@@ -110,6 +112,8 @@ function FindSq: string;
 function DefaultSequoiaHome: string;
 { Reads sq's signature status lines (decrypt / verify stderr) into R.Sig / SignedBy / SignerKeyId. }
 procedure ParseSqSignatures(const AErr: string; var R: TCryptoResult);
+{ The text of a clear-signed message (dash-escaping undone). }
+function ClearSignedBody(const AText: string): string;
 
 implementation
 
@@ -1006,7 +1010,7 @@ begin
   end;
 end;
 
-{ The text of a clear-signed message (dash-escaping undone), for when sq gives none back (bad signature). }
+{ for when sq gives no text back (bad signature) }
 function ClearSignedBody(const AText: string): string;
 var
   Lines: TArray<string>;
@@ -1117,6 +1121,9 @@ begin
     begin
       Result.Ok := True;
       Result.Text := TEncoding.UTF8.GetString(ReadAllBytes(OutF));
+      { sq decrypt does not say when the message was signed; the packet dump does }
+      if Result.Sig <> ssNone then
+        LiteralFileName(InF, APassphrase, Result.SignedOn);
     end
     else
     begin
@@ -1185,9 +1192,139 @@ end;
 function TSequoiaEngine.EncryptFileAdv(const AInFile, AOutFile, AInnerName: string;
   const ARecipients: TArray<string>; const ASigner: string;
   const ASignerPass, ASymPass: TBytes; ACompress: Boolean): TCryptoResult;
+var
+  Args: TList<string>;
+  Pws: TArray<TBytes>;
+  R, O, E: string;
+  Code: Integer;
 begin
+  { PGP Zip with RFC 9580 keys: the same layout as the GnuPG archives (the caller adds the "PGP" marker), the inner
+    name as literal-data metadata.  Recipients, the signer's passphrase and an archive passphrase may be combined;
+    each passphrase reaches sq through its own one-shot pipe. }
   FillChar(Result, SizeOf(Result), 0);
-  Result.Error := 'PGP Zip archives can''t use RFC 9580 (v6) keys yet';
+  if (Length(ARecipients) = 0) and (Length(ASymPass) = 0) and (ASigner <> '') then
+  begin
+    { Sign Only: a signed, not encrypted message (sq sign keeps no file name: opening it names the data after
+      the archive, "report.docx.sig" -> "report.docx") }
+    if not Run(['--password-file={PW0}', 'sign', '--message', '--binary', '--signer', ASigner, '--output', AOutFile,
+      AInFile], [ASignerPass], O, E, Code) then
+    begin
+      Result.Error := 'Could not start sq';
+      Exit;
+    end;
+    if (Code = 0) and FileExists(AOutFile) then
+      Result.Ok := True
+    else
+    begin
+      Result.WrongPassphrase := SignPasswordFailure(E, SoftKeyFile(ASigner));
+      Result.Error := IfThen(Result.WrongPassphrase, 'Wrong passphrase', SqReason(E));
+      SecureDeleteFile(AOutFile);
+    end;
+    Exit;
+  end;
+  if (Length(ARecipients) = 0) and (Length(ASymPass) = 0) then
+  begin
+    Result.Error := 'No recipients selected';
+    Exit;
+  end;
+  SetLength(Pws, 0);
+  Args := TList<string>.Create;
+  try
+    if ASigner <> '' then
+    begin
+      Args.Add('--password-file={PW0}');
+      Pws := Pws + [ASignerPass];
+    end;
+    { a passphrase-only archive gets the old SKESK v4 / SEIPD v1 wrapper even with a v6 signer (sq 1.5 ignores
+      --profile there): TDualEngine.DecryptFileEx hands such a file back to Sequoia to check the signature }
+    Args.AddRange(['encrypt', '--binary']);
+    for R in ARecipients do
+      Args.AddRange(['--for', R]);
+    if Length(ASymPass) > 0 then
+    begin
+      Args.Add('--with-password-file={PW' + IntToStr(Length(Pws)) + '}');
+      Pws := Pws + [ASymPass];
+    end;
+    if ASigner <> '' then
+      Args.AddRange(['--signer', ASigner])
+    else
+      Args.Add('--without-signature');
+    if AInnerName <> '' then
+      Args.AddRange(['--set-metadata-filename', AInnerName]);
+    { "pad" (sq's default) hides the exact size without compressing, like PGP's uncompressed archives }
+    Args.AddRange(['--compression', IfThen(ACompress, 'zlib', 'pad'), '--output', AOutFile, AInFile]);
+    if not Run(Args.ToArray, Pws, O, E, Code) then
+    begin
+      Result.Error := 'Could not start sq';
+      Exit;
+    end;
+    if (Code = 0) and FileExists(AOutFile) then
+      Result.Ok := True
+    else
+    begin
+      Result.WrongPassphrase := (ASigner <> '') and SignPasswordFailure(E, SoftKeyFile(ASigner));
+      Result.Error := IfThen(Result.WrongPassphrase, 'Wrong passphrase', SqReason(E));
+      SecureDeleteFile(AOutFile);
+    end;
+  finally
+    Args.Free;
+  end;
+end;
+
+{ The literal-data file name of an encrypted file ('' when it has none or sq can't open it).  sq decrypt does not
+  report it, but sq packet dump does ("Filename: ..."); the dump only shows the start of the content. }
+function TSequoiaEngine.LiteralFileName(const AInFile: string; const APassphrase: TBytes): string;
+var
+  Dummy: TDateTime;
+begin
+  Result := LiteralFileName(AInFile, APassphrase, Dummy);
+end;
+
+{ The inner file name and when the message was signed (0 = not signed / unknown), from `sq packet dump`, which
+  decrypts with the passphrase and lists the packets inside: sq decrypt reports neither.  The time is the first
+  "Signature creation time" in the dump, in UTC, given back in local time. }
+function TSequoiaEngine.LiteralFileName(const AInFile: string; const APassphrase: TBytes;
+  out ASignedOn: TDateTime): string;
+const
+  SIG_TIME = 'Signature creation time: ';
+var
+  O, E, L, S: string;
+  Code: Integer;
+  Lines: TStringList;
+  FS: TFormatSettings;
+  T: TDateTime;
+  HaveName: Boolean;
+begin
+  Result := '';
+  ASignedOn := 0;
+  HaveName := False;
+  if not Run(['--password-file={PW0}', 'packet', 'dump', AInFile], [APassphrase], O, E, Code) then
+    Exit;
+  FS := TFormatSettings.Create('en-US');
+  FS.DateSeparator := '-';
+  FS.ShortDateFormat := 'yyyy-mm-dd';
+  FS.TimeSeparator := ':';
+  FS.LongTimeFormat := 'hh:nn:ss';
+  Lines := TStringList.Create;
+  try
+    Lines.Text := O;
+    for L in Lines do
+    begin
+      { the dump draws a tree in front of nested packets: strip the box characters }
+      S := Trim(L.TrimLeft([' ', #9, #$2502, #$251C, #$2514, #$2500]));
+      if not HaveName and S.StartsWith('Filename: ') then
+      begin
+        Result := Copy(S, Length('Filename: ') + 1, MaxInt);
+        HaveName := True;
+      end
+      else if (ASignedOn = 0) and S.StartsWith(SIG_TIME) and
+        TryStrToDateTime(Copy(S, Length(SIG_TIME) + 1, 19), T, FS) then
+        ASignedOn := TTimeZone.Local.ToLocalTime(T);
+    end;
+  finally
+    Lines.Free;
+    WipeString(O);
+  end;
 end;
 
 function TSequoiaEngine.DecryptFileEx(const AInFile, AOutFile: string;
@@ -1195,8 +1332,25 @@ function TSequoiaEngine.DecryptFileEx(const AInFile, AOutFile: string;
 var
   O, E: string;
   Code: Integer;
+  Sc: TPgpScan;
+  SignedOn: TDateTime;
 begin
   FillChar(Result, SizeOf(Result), 0);
+  Sc := ScanFile(AInFile);
+  if not Sc.Encrypted and (Sc.SignerKeyId <> '') then
+  begin
+    { signed, not encrypted (a Sign Only archive): check the signature and take the data out }
+    Result := Verify(['verify', '--message', '--output', AOutFile, AInFile], AInFile);
+    Result.Ok := (Result.Sig <> ssNone) and FileExists(AOutFile);
+    if Result.Ok then
+      Result.Text := LiteralFileName(AInFile, nil)
+    else
+    begin
+      if Result.Error = '' then Result.Error := 'The signature could not be read';
+      SecureDeleteFile(AOutFile);
+    end;
+    Exit;
+  end;
   if not Run(['--password-file={PW0}', 'decrypt', '--output', AOutFile, AInFile], [APassphrase], O, E, Code) then
   begin
     Result.Error := 'Could not start sq';
@@ -1204,7 +1358,13 @@ begin
   end;
   ParseSqSignatures(E, Result);
   if (Code = 0) and FileExists(AOutFile) then
-    Result.Ok := True
+  begin
+    Result.Ok := True;
+    { the inner name, as GnuPG's DecryptFileEx gives it, and when it was signed }
+    Result.Text := LiteralFileName(AInFile, APassphrase, SignedOn);
+    if Result.Sig <> ssNone then
+      Result.SignedOn := SignedOn;
+  end
   else
   begin
     Result.Sig := ssNone;

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key Management and passphrase caching - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html" class="here">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Key Management and passphrase caching</h1>
+
+<h2>Backup Keyring</h2>
+<p><span class="ui">Key Management &gt; Backup Keyring &gt; Back Up Now...</span> saves your keys (GnuPG and RFC
+9580), trust settings and CryptLok settings to one <code>.zip</code> file. Private keys stay protected by their
+passphrases, but keep the backup somewhere safe anyway, away from the computer (a USB stick in a drawer).</p>
+<p><span class="ui">Restore from a Backup...</span> unpacks a backup into a folder you choose and switches CryptLok to
+it; CryptLok restarts. Your current keyring is not changed.</p>
+
+<h2>Keyring Location</h2>
+<p>Your keyring is in <code>%USERPROFILE%\.cryptlok</code> unless you move it.
+<span class="ui">Key Management &gt; Keyring Location</span> moves it to any folder, for example on a USB stick or an
+encrypted disk: CryptLok copies it, checks the copy with GnuPG, then restarts and uses the new place. The old
+folder is left as it was. If the folder is missing when CryptLok starts (the stick is not plugged in), CryptLok asks
+you to retry or cancel.</p>
+<div class="note">Windows limits path lengths, so the keyring folder may be at most 142 characters long.</div>
+
+<h2 id="cache">Passphrase caching</h2>
+<p>In <a href="options.html">Options &gt; Passphrase</a> you choose whether CryptLok remembers a passphrase after
+you have typed it once: not at all (ask every time), while you are logged on, or for a set time. Only passphrases
+that worked are kept, encrypted in memory and only inside CryptLok. <span class="ui">Clear Passphrase Cache</span>
+in the tray menu forgets them all at once.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

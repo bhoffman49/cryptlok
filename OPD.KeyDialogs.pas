@@ -76,7 +76,8 @@ const
     'Good to know:' + sLineBreak +
     '- People can encrypt to this key with CryptLok 0.3 or newer, or with GnuPG 2.5 or newer. Older programs ' +
     '(for example Gpg4win 4.x, which has GnuPG 2.4) cannot use it; give them an RSA key as well if needed.' + sLineBreak +
-    '- Signatures made with this key are classic (Ed25519/Ed448).' + sLineBreak +
+    '- Signatures stay classic: your main key signs (Ed25519/Ed448, or RSA/DSA for an older key that gained a ' +
+    'Kyber part); Kyber only encrypts.' + sLineBreak +
     '- It is a LibrePGP (GnuPG) key. For people who use RFC 9580 keys (Proton, PGPony, Sequoia), make an ' +
     'RFC 9580 key as well: New Key Pair > Key type "RFC 9580: ...". Those also sign post-quantum (ML-DSA).';
 
@@ -1047,7 +1048,8 @@ begin
       Result := True;
     end
     else
-      Application.MessageBox(PChar('The passphrase was not changed: ' + Res.Error), 'Change Passphrase',
+      Application.MessageBox(PChar('The passphrase could not be changed.' + sLineBreak + sLineBreak + Res.Error),
+        'Change Passphrase',
         MB_OK or MB_ICONWARNING);
   finally
     D.Free;

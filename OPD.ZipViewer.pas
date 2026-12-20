@@ -46,7 +46,7 @@ begin
     ssGood: Result := 'Good signature from ' + R.SignedBy;
     ssExpired: Result := 'Good signature from ' + R.SignedBy + ' (the signing key has expired)';
     ssBad: Result := 'WARNING: the signature is not valid. The files may have been changed.';
-    ssNoKey: Result := 'Signed by ' + R.SignedBy + ' (that public key is not on your keyring, so it cannot be checked)';
+    ssNoKey: Result := 'Signature NOT checked: signed by ' + R.SignedBy + ', which is not on your keyring';
   else
     Result := 'Not signed';
   end;
@@ -61,6 +61,8 @@ var
   C: TListColumn;
   B: TButton;
   L: TLabel;
+  ListTop: Integer;
+  More: string;
 begin
   inherited CreateNew(AOwner);
   FPlain := APlain;
@@ -85,11 +87,24 @@ begin
   if ASig.Sig in [ssBad] then
     FSigText.Font.Color := clRed
   else if ASig.Sig in [ssGood, ssExpired] then
-    FSigText.Font.Color := RGB(0, 120, 40);
+    FSigText.Font.Color := RGB(0, 120, 40)
+  else if ASig.Sig = ssNoKey then
+    FSigText.Font.Color := RGB(184, 92, 0);
+  ListTop := 54;
+  More := SignedOnLine(ASig);
+  if ASig.Sig = ssNoKey then
+    More := 'The files may have been tampered with, or the signer''s public key is missing.';
+  if More <> '' then
+  begin
+    L := TLabel.Create(Self); L.Parent := Self; L.SetBounds(12, 48, 576, 18);
+    L.Anchors := [akLeft, akTop, akRight];
+    L.Caption := More;
+    ListTop := 72;
+  end;
 
   FList := TListView.Create(Self);
   FList.Parent := Self;
-  FList.SetBounds(12, 54, 576, 310);
+  FList.SetBounds(12, ListTop, 576, 364 - ListTop);
   FList.Anchors := [akLeft, akTop, akRight, akBottom];
   FList.ViewStyle := vsReport;
   FList.ReadOnly := True;
@@ -234,7 +249,7 @@ begin
     begin
       try
         ShowTextViewer(AOwner, 'CryptLok Viewer - ' + ExtractFileName(AFile), SignatureLine(R),
-          TEncoding.UTF8.GetString(TextBytes), R.Sig in [ssGood, ssExpired], R.Sig = ssBad);
+          TEncoding.UTF8.GetString(TextBytes), R.Sig in [ssGood, ssExpired], R.Sig = ssBad, R.Sig = ssNoKey);
       finally
         if Length(TextBytes) > 0 then FillChar(TextBytes[0], Length(TextBytes), 0);
         ZipCleanup(Plain);

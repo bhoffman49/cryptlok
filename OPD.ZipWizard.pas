@@ -20,7 +20,7 @@ implementation
 
 uses
   System.StrUtils, System.Math, System.IOUtils, OPD.RecipientDialog, OPD.PassphraseDialog,
-  OPD.PgpZip, OPD.Tar, OPD.ShredDialog, OPD.MasterKeys, OPD.PassCache;
+  OPD.PgpZip, OPD.Tar, OPD.ShredDialog, OPD.MasterKeys, OPD.PassCache, OPD.Help;
 
 type
   TZipPage = (zpFiles, zpEncrypt, zpKeys, zpPass, zpSign, zpProgress);
@@ -70,12 +70,14 @@ type
     FRecipPrint: TStringList;
     FOwnPrint: string;
     FMasterPrints: TArray<string>;
+    FRowRecip: TArray<Integer>;       { per row of FRecipList: -1 = you, -2 = master key, else index in FRecipPrint }
     FAddKey, FRemoveKey: TButton;
     FPass1, FPass2: TEdit;
     FShowKeys: TCheckBox;
     FQuality: TQualityBar;
     FSignCombo: TComboBox;
     FSignNote: TLabel;
+    FSignPrints: TArray<string>;      { per item of FSignCombo after <none>: the signing key's fingerprint }
     FSavePath: TEdit;
     FBrowse: TButton;
     FDetached: TCheckBox;
@@ -108,6 +110,7 @@ type
     procedure NextClick(Sender: TObject);
     procedure BackClick(Sender: TObject);
     procedure CancelClick(Sender: TObject);
+    procedure HelpClick(Sender: TObject);
     procedure AddFilesClick(Sender: TObject);
     procedure AddFolderClick(Sender: TObject);
     procedure RemoveItemClick(Sender: TObject);
@@ -127,8 +130,12 @@ type
     function ItemPaths: TArray<string>;
     function SuggestedName: string;
     procedure RefreshSignCombo;
+    function RecipientKind: Integer;
+    procedure CountRecipientKinds(out AV6, AOther: Integer);
     procedure RefreshRecipients;
     procedure EnsureOwnKey;
+    function HasOwnKey: Boolean;
+    function ArchiveRecipients: TArray<string>;
     procedure RunCreate;
     procedure ShredOriginals(const AItems: TArray<string>; const AArchive: string);
     procedure WMDropFiles(var Msg: TWMDropFiles); message WM_DROPFILES;
@@ -148,6 +155,16 @@ const
   BANNER_H = 380;
   PAGE_X = 198;
   PAGE_W = 486;
+
+  NO_OWN_KEY_OF_KIND = 'None of your own keys can be added to this archive, so you won''t be able to open it ' +
+    'yourself.' + sLineBreak + sLineBreak +
+    'A message holds either RFC 9580 (v6) keys or GnuPG keys, and you have no key pair of the kind these ' +
+    'recipients use. Make one with Keys > New Key Pair to keep a way in.' + sLineBreak + sLineBreak +
+    'Create the archive anyway?';
+  MIXED_KINDS = 'RFC 9580 (v6) keys and GnuPG keys can''t be used in the same archive.' + sLineBreak + sLineBreak +
+    'GnuPG can''t read RFC 9580 (v6) keys, and Sequoia, which handles them, doesn''t hold your GnuPG keys. Remove ' +
+    'the keys of one kind from the list, and make a second archive for those recipients.' + sLineBreak + sLineBreak +
+    'Master keys (Options) are added to every archive and count as recipients too.';
 
   ModeInfo: array[TZipMode] of string = (
     'Use this option to encrypt the archive to the public keys of the people who should open it. ' +
@@ -407,7 +424,7 @@ begin
   FCancel.Caption := 'Cancel'; FCancel.OnClick := CancelClick; FCancel.Cancel := True;
   FHelp := TButton.Create(Self); FHelp.Parent := Self;
   FHelp.SetBounds(CLIENT_W - 84 - 24, BANNER_H + 20, 76, 28);
-  FHelp.Caption := 'Help'; FHelp.Enabled := False;
+  FHelp.Caption := 'Help'; FHelp.OnClick := HelpClick;
 
   FTimer := TTimer.Create(Self);
   FTimer.Enabled := False;
@@ -748,6 +765,7 @@ end;
 function TZipWizard.Validate(APage: TZipPage): Boolean;
 var
   Q: string;
+  V6, Other: Integer;
 begin
   Result := True;
   case APage of
@@ -759,11 +777,24 @@ begin
         Result := False;
       end;
     zpKeys:
-      if (FRecipPrint.Count = 0) and (FOwnPrint = '') then
       begin
-        Application.MessageBox('Choose at least one recipient key.', 'CryptLok Zip',
-          MB_OK or MB_ICONINFORMATION);
-        Result := False;
+        CountRecipientKinds(V6, Other);
+        if (FRecipPrint.Count = 0) and (FOwnPrint = '') then
+        begin
+          Application.MessageBox('Choose at least one recipient key.', 'CryptLok Zip',
+            MB_OK or MB_ICONINFORMATION);
+          Result := False;
+        end
+        else if (V6 > 0) and (Other > 0) then
+        begin
+          { say so here, not after the signing key and save location are chosen }
+          Application.MessageBox(PChar(MIXED_KINDS), 'CryptLok Zip', MB_OK or MB_ICONWARNING);
+          Result := False;
+        end
+        else if (FOwnPrint = '') and HasOwnKey then
+          { you have key pairs, but none of the kind these recipients need (RFC 9580 vs GnuPG) }
+          Result := Application.MessageBox(PChar(NO_OWN_KEY_OF_KIND), 'CryptLok Zip',
+            MB_OKCANCEL or MB_ICONWARNING or MB_DEFBUTTON2) = IDOK;
       end;
     zpPass:
       begin
@@ -933,12 +964,57 @@ begin
     FInfo.Lines.Text := ModeInfo[FMode];
 end;
 
+{ "(you)": your default key (Tools > Options > Keys), else the first.  A message holds either RFC 9580 (v6) keys or
+  GnuPG keys, so when every chosen recipient is of one kind, "you" is your own key of that kind ('' if you have
+  none: Validate warns that you won't be able to open the archive). }
+procedure TZipWizard.HelpClick(Sender: TObject);
+begin
+  ShowHelp(HELP_ZIP);
+end;
+
 procedure TZipWizard.EnsureOwnKey;
+var
+  I, V6, Other: Integer;
+  K: TKeyInfo;
+begin
+  V6 := 0;
+  Other := 0;
+  for I := 0 to FRecipPrint.Count - 1 do
+    for K in FKeys do
+      if SameText(K.Fingerprint, FRecipPrint[I]) then
+      begin
+        if K.IsV6 then Inc(V6) else Inc(Other);
+        Break;
+      end;
+  if (V6 > 0) and (Other = 0) then
+    FOwnPrint := OwnKeyOfKind(FEngine, FKeys, True)
+  else if (Other > 0) and (V6 = 0) then
+    FOwnPrint := OwnKeyOfKind(FEngine, FKeys, False)
+  else
+    FOwnPrint := OwnKeyFingerprint(FEngine, FKeys);
+end;
+
+function TZipWizard.HasOwnKey: Boolean;
 var
   K: TKeyInfo;
 begin
-  if FOwnPrint <> '' then Exit;
-  FOwnPrint := OwnKeyFingerprint(FEngine, FKeys);     { your default key (Tools > Options > Keys), else the first }
+  Result := False;
+  for K in FKeys do
+    if K.HasSecret then Exit(True);
+end;
+
+{ Your key first, then the master keys and the keys you chose, each once }
+function TZipWizard.ArchiveRecipients: TArray<string>;
+var
+  I: Integer;
+begin
+  SetLength(Result, 0);
+  if FOwnPrint <> '' then
+    Result := [FOwnPrint];
+  for I := 0 to FRecipPrint.Count - 1 do
+    if not SameText(FRecipPrint[I], FOwnPrint) then
+      Result := Result + [FRecipPrint[I]];
+  Result := WithMasterKeysIn(FEngine, FKeys, Result);
 end;
 
 procedure TZipWizard.RefreshRecipients;
@@ -949,10 +1025,14 @@ var
 begin
   EnsureOwnKey;
   FRecipList.Items.Clear;
+  SetLength(FRowRecip, 0);
   if FOwnPrint <> '' then
     for K in FKeys do
       if SameText(K.Fingerprint, FOwnPrint) then
+      begin
         FRecipList.Items.Add(K.DisplayName + ' <' + K.DisplayEmail + '>  (you)');
+        FRowRecip := FRowRecip + [-1];
+      end;
   { master keys (Tools > Options) go on every archive }
   SetLength(FMasterPrints, 0);
   for Fp in UsableMasterKeys(FEngine, FKeys) do
@@ -961,16 +1041,21 @@ begin
       FMasterPrints := FMasterPrints + [Fp];
       for K in FKeys do
         if SameText(K.Fingerprint, Fp) then
+        begin
           FRecipList.Items.Add(K.DisplayName + IfThen(K.DisplayEmail = '', '', ' <' + K.DisplayEmail + '>') +
             '  (master key)');
+          FRowRecip := FRowRecip + [-2];
+        end;
     end;
   for I := 0 to FRecipPrint.Count - 1 do
-    for K in FKeys do
-      if SameText(K.Fingerprint, FRecipPrint[I]) then
-      begin
-        FRecipList.Items.Add(K.DisplayName + IfThen(K.DisplayEmail = '', '', ' <' + K.DisplayEmail + '>'));
-        Break;
-      end;
+    if not SameText(FRecipPrint[I], FOwnPrint) then      { a key you chose that is "you" now shows once }
+      for K in FKeys do
+        if SameText(K.Fingerprint, FRecipPrint[I]) then
+        begin
+          FRecipList.Items.Add(K.DisplayName + IfThen(K.DisplayEmail = '', '', ' <' + K.DisplayEmail + '>'));
+          FRowRecip := FRowRecip + [I];
+          Break;
+        end;
 end;
 
 procedure TZipWizard.AddKeyClick(Sender: TObject);
@@ -983,7 +1068,7 @@ begin
   if SelectRecipients(Self, FKeys, Chosen) then
   begin
     for F in Chosen do
-      if (FRecipPrint.IndexOf(F) < 0) and not SameText(F, FOwnPrint) then
+      if FRecipPrint.IndexOf(F) < 0 then
         FRecipPrint.Add(F);
     RefreshRecipients;
   end;
@@ -991,21 +1076,19 @@ end;
 
 procedure TZipWizard.RemoveKeyClick(Sender: TObject);
 var
-  Idx: Integer;
+  Row: Integer;
 begin
-  Idx := FRecipList.ItemIndex;
-  if FOwnPrint <> '' then
-    Dec(Idx);            { first row is always the owner's own key }
-  Dec(Idx, Length(FMasterPrints));     { then the master keys }
-  if (FRecipList.ItemIndex >= 0) and (Idx >= 0) and (Idx < FRecipPrint.Count) then
+  Row := FRecipList.ItemIndex;
+  if (Row < 0) or (Row > High(FRowRecip)) then Exit;
+  if FRowRecip[Row] >= 0 then
   begin
-    FRecipPrint.Delete(Idx);
+    FRecipPrint.Delete(FRowRecip[Row]);
     RefreshRecipients;
   end
-  else if FRecipList.ItemIndex = 0 then
+  else if FRowRecip[Row] = -1 then
     Application.MessageBox('Your own key stays in the list so you can always open the archive.',
       'CryptLok Zip', MB_OK or MB_ICONINFORMATION)
-  else if (FRecipList.ItemIndex > 0) and (Idx < 0) then
+  else
     Application.MessageBox('Master keys are added to everything you encrypt. Change them in Tools > Options.',
       'CryptLok Zip', MB_OK or MB_ICONINFORMATION);
 end;
@@ -1026,26 +1109,83 @@ end;
 
 { ---- Sign & Save ------------------------------------------------------------------------ }
 
+{ how many of the archive's recipients ("you", master keys and the keys you chose) are RFC 9580 (v6) keys and how
+  many are GnuPG keys }
+procedure TZipWizard.CountRecipientKinds(out AV6, AOther: Integer);
+var
+  F: string;
+  K: TKeyInfo;
+begin
+  AV6 := 0;
+  AOther := 0;
+  for F in ArchiveRecipients do
+    for K in FKeys do
+      if SameText(K.Fingerprint, F) then
+      begin
+        if K.IsV6 then Inc(AV6) else Inc(AOther);
+        Break;
+      end;
+end;
+
+{ 1 = every archive recipient is an RFC 9580 (v6) key, 2 = every one is a GnuPG key, 0 = no key recipients (or mixed) }
+function TZipWizard.RecipientKind: Integer;
+var
+  V6, Other: Integer;
+begin
+  Result := 0;
+  if FMode <> zmKeys then Exit;
+  CountRecipientKinds(V6, Other);
+  if (V6 > 0) and (Other = 0) then Result := 1
+  else if (Other > 0) and (V6 = 0) then Result := 2;
+end;
+
 procedure TZipWizard.RefreshSignCombo;
 var
   K: TKeyInfo;
-  Keep: Integer;
+  Prev: string;
+  Kind, I, Sel, Hidden: Integer;
 begin
-  Keep := FSignCombo.ItemIndex;
+  { the key chosen before (by fingerprint), so a trip back to the recipients page keeps it when it still fits }
+  Prev := '';
+  I := FSignCombo.ItemIndex;
+  if (I > 0) and (I - 1 < Length(FSignPrints)) then
+    Prev := FSignPrints[I - 1];
+  { an RFC 9580 (v6) archive can only be signed by a v6 key and a GnuPG one only by a GnuPG key: list just those }
+  Kind := RecipientKind;
+  Hidden := 0;
+  SetLength(FSignPrints, 0);
   FSignCombo.Items.BeginUpdate;
   try
     FSignCombo.Items.Clear;
     FSignCombo.Items.Add('<none>');
     for K in FKeys do
       if K.HasSecret and not K.Revoked and not K.Expired and not K.Disabled then
+      begin
+        if ((Kind = 1) and not K.IsV6) or ((Kind = 2) and K.IsV6) then
+        begin
+          Inc(Hidden);
+          Continue;
+        end;
         FSignCombo.Items.Add(K.DisplayName + IfThen(K.DisplayEmail = '', '', ' <' + K.DisplayEmail + '>') +
           '  ' + K.ShortId);
+        FSignPrints := FSignPrints + [K.Fingerprint];
+      end;
   finally
     FSignCombo.Items.EndUpdate;
   end;
-  if (Keep < 0) or (Keep >= FSignCombo.Items.Count) then
-    Keep := 0;
-  FSignCombo.ItemIndex := Keep;
+  Sel := 0;
+  if Prev <> '' then
+  begin
+    for I := 0 to High(FSignPrints) do
+      if SameText(FSignPrints[I], Prev) then
+        Sel := I + 1;
+    { the key chosen before no longer fits these recipients: offer your own key of the right kind instead }
+    if Sel = 0 then
+      for I := 0 to High(FSignPrints) do
+        if SameText(FSignPrints[I], FOwnPrint) then
+          Sel := I + 1;
+  end;
+  FSignCombo.ItemIndex := Sel;
   if FMode = zmSda then
   begin
     FSignCombo.ItemIndex := 0;
@@ -1055,7 +1195,16 @@ begin
   else
   begin
     FSignCombo.Enabled := True;
-    FSignNote.Caption := '';
+    if Hidden = 0 then
+      FSignNote.Caption := ''
+    else if Length(FSignPrints) = 0 then
+      FSignNote.Caption := IfThen(Kind = 1, 'You have no RFC 9580 (v6) key to sign an archive for these recipients, ' +
+        'so it will not be signed.', 'You have no GnuPG key to sign an archive for these recipients, so it will ' +
+        'not be signed.')
+    else
+      FSignNote.Caption := IfThen(Kind = 1, 'Only your RFC 9580 (v6) keys are listed: they are the ones that can ' +
+        'sign an archive for these recipients.', 'Only your GnuPG keys are listed: an RFC 9580 (v6) key cannot ' +
+        'sign an archive for these recipients.');
   end;
 end;
 
@@ -1159,7 +1308,7 @@ procedure TZipWizard.RunCreate;
 var
   Req: TZipRequest;
   Res: TCryptoResult;
-  SignIdx, I: Integer;
+  SignIdx: Integer;
   SignKey: TKeyInfo;
   Names: string;
   Pw: TBytes;
@@ -1186,28 +1335,19 @@ begin
     Names := 'Signing only (the files are not encrypted)'
   else
   begin
-    if FOwnPrint <> '' then
-      Req.Recipients := [FOwnPrint];
-    for I := 0 to FRecipPrint.Count - 1 do
-      Req.Recipients := Req.Recipients + [FRecipPrint[I]];
-    Req.Recipients := WithMasterKeysIn(FEngine, FKeys, Req.Recipients);
+    Req.Recipients := ArchiveRecipients;
     Names := Format('Encrypting to %d key(s)', [Length(Req.Recipients)]);
   end;
 
   SignIdx := FSignCombo.ItemIndex;
   if (SignIdx > 0) and (FMode <> zmSda) then
   begin
-    { the combo lists signing-capable private keys in keyring order }
-    I := 0;
+    { the combo lists the signing keys that fit these recipients (FSignPrints) }
     for SignKey in FKeys do
-      if SignKey.HasSecret and not SignKey.Revoked and not SignKey.Expired and not SignKey.Disabled then
+      if SameText(SignKey.Fingerprint, FSignPrints[SignIdx - 1]) then
       begin
-        Inc(I);
-        if I = SignIdx then
-        begin
-          Req.Signer := SignKey.Fingerprint;
-          Break;
-        end;
+        Req.Signer := SignKey.Fingerprint;
+        Break;
       end;
     R := AskPassCached(Self, SignKey.KeyId, SignKey.DisplayName + ' ' + SignKey.ShortId,
       'Enter the passphrase of the signing key.', Pw);

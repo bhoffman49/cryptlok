@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html" class="here">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Keys</h1>
+<p class="lead">Every person has a <b>key pair</b>: a public key, which you give to everyone, and a private key,
+which stays with you and is protected by your passphrase. People encrypt to your public key; only your private key
+can decrypt. You sign with your private key; anyone with your public key can check the signature.</p>
+
+<h2>The key list</h2>
+<p><span class="ui">Keys &gt; All Keys</span> shows every key on your keyring; <span class="ui">My Private Keys</span>
+shows only your own key pairs; <span class="ui">Search for Keys</span> moves you to the search box, which filters
+the list by name, email address or key ID. Choose the columns with <span class="ui">View &gt; Columns</span>
+(or right-click the column headers).</p>
+<table>
+  <tr><th>Key picture</th><th>Meaning</th></tr>
+  <tr><td>Red key</td><td>Your default key (<a href="options.html">Options &gt; Keys</a>)</td></tr>
+  <tr><td>Blue key</td><td>A post-quantum key</td></tr>
+  <tr><td>Silver key</td><td>An RSA key</td></tr>
+  <tr><td>Gold key</td><td>A DSA or elliptic-curve (ECC) key</td></tr>
+</table>
+<p>Revoked and expired keys have their own pictures and are shown in grey or italics.</p>
+
+<h2 id="types">Making a key pair: key types</h2>
+<p><span class="ui">Keys &gt; New Key Pair...</span> asks for your name, email address, an expiry date and a
+passphrase, and offers these key types:</p>
+<table>
+  <tr><th>Key type</th><th>Good for</th></tr>
+  <tr><td>RSA 2048 / 3072 / 4096 bits</td><td>The classic choice: every OpenPGP program can use it,
+    including old PGP versions and Gpg4win 4.x.</td></tr>
+  <tr><td>Post-quantum: Ed25519 + Kyber-768<br>Post-quantum (strong): Ed448 + Kyber-1024</td>
+    <td>GnuPG (LibrePGP) post-quantum keys. People need CryptLok 0.3+ or GnuPG 2.5+ to encrypt to them.</td></tr>
+  <tr><td>RFC 9580: ML-DSA-65 + ML-KEM-768<br>RFC 9580 (strong): ML-DSA-87 + ML-KEM-1024</td>
+    <td>The new OpenPGP standard, post-quantum for both signatures and encryption. Used by PGPony, Proton and
+    Sequoia. GnuPG can't use these keys.</td></tr>
+</table>
+<p>Not sure? Make an RSA 3072 key if you mostly write to people with older programs, an RFC 9580 key if they use
+PGPony or Proton. You can have several key pairs. The page on
+<a href="rfc9580.html">post-quantum and RFC 9580 keys</a> explains the difference.</p>
+<p>A revocation certificate is made with every RFC 9580 key, and CryptLok tells you where it is. Keep a copy
+somewhere safe: it lets you declare the key invalid if you ever lose it.</p>
+
+<h2>Key Properties</h2>
+<p>Double-click a key (or <span class="ui">Keys &gt; Key Properties...</span>, <kbd>Alt</kbd>+<kbd>Enter</kbd>).
+The General tab shows the key's ID, type, size, creation and expiry date, its fingerprint, whether it is
+quantum-safe, and its preferred algorithms (cipher, hash, compression). For your own keys you can:</p>
+<ul>
+  <li><span class="ui">Change Passphrase</span>,</li>
+  <li><span class="ui">Add Email Address</span>, make a user ID primary or revoke it (GnuPG keys),</li>
+  <li>add or remove a <b>photo ID</b> (GnuPG keys; any picture is scaled to 120 x 144 and kept small),</li>
+  <li><span class="ui">Edit Preferences...</span>: the ciphers, hashes and compression you prefer, and a keyserver,</li>
+  <li><span class="ui">Add Post-Quantum Key...</span>: give an older GnuPG key a Kyber encryption part. Your
+    fingerprint and the signatures on your key stay the same.</li>
+</ul>
+<p>The <span class="ui">Trust</span> setting says how much you rely on the owner to check other people's keys
+before signing them; <span class="ui">Signatures</span> lists who has signed a key.</p>
+
+<h2>Sharing, signing and deleting</h2>
+<ul>
+  <li><span class="ui">Keys &gt; Copy Public Key</span> puts the selected public key on the clipboard;
+    <span class="ui">Export Public Key...</span> saves it as an <code>.asc</code> file.</li>
+  <li><span class="ui">Keys &gt; Sign Key...</span> certifies that a key really belongs to its owner (after you
+    checked the fingerprint with them, for example by phone). Not yet possible for RFC 9580 keys.</li>
+  <li><span class="ui">Keys &gt; Delete...</span> removes a key. Deleting your own key pair deletes the private key
+    too, and nothing encrypted to it can be opened afterwards. Make a <a href="keymgmt.html">backup</a> first.</li>
+</ul>
+
+<h2>Default key and master keys</h2>
+<p>Your <b>default key</b> is the key that is "you": CryptLok adds it to your own Zip archives so you can always open
+them. Choose it in <a href="options.html">Options &gt; Keys</a>. <b>Master keys</b> (Options &gt; Master Keys) are
+added to everything you encrypt, as in the classic PGP; use them for a second key of your own or an office key.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

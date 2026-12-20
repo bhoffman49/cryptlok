@@ -41,6 +41,9 @@ type
   clear-signed text only the signature block is taken. }
 function Dearmor(const AData: TBytes): TBytes;
 function IsArmored(const AData: TBytes): Boolean;
+{ True when an armored block's CRC-24 line ("=XXXX") does not match its data: the text was changed after it was
+  made (one changed letter is always caught).  Blocks without a CRC line (RFC 9580 dropped it) count as fine. }
+function ArmorDamaged(const AData: TBytes): Boolean;
 function ReadCerts(const AData: TBytes): TPgpCertArray;
 function ReadCertsFromFile(const AFileName: string): TPgpCertArray;
 function ScanMessage(const AData: TBytes): TPgpScan;
@@ -135,6 +138,87 @@ begin
     if Line.StartsWith('=') then  { CRC-24 line }
       Continue;
     B64 := B64 + Line;
+  end;
+end;
+
+function Crc24(const D: TBytes): Cardinal;
+var
+  I, J: Integer;
+begin
+  Result := $B704CE;
+  for I := 0 to High(D) do
+  begin
+    Result := Result xor (Cardinal(D[I]) shl 16);
+    for J := 1 to 8 do
+    begin
+      Result := Result shl 1;
+      if (Result and $1000000) <> 0 then
+        Result := Result xor $1864CFB;
+    end;
+  end;
+  Result := Result and $FFFFFF;
+end;
+
+function ArmorDamaged(const AData: TBytes): Boolean;
+var
+  Lines: TArray<string>;
+  Line, B64, Crc: string;
+  I: Integer;
+  InBlock, InBody: Boolean;
+  Data, C: TBytes;
+begin
+  Result := False;
+  if not IsArmored(AData) then
+    Exit;
+  Lines := TEncoding.ANSI.GetString(AData).Replace(#13, '').Split([#10]);
+  InBlock := False;
+  InBody := False;
+  for I := 0 to High(Lines) do
+  begin
+    Line := Trim(Lines[I]);
+    if Pos('-----BEGIN PGP ', Line) > 1 then
+      Line := Copy(Line, Pos('-----BEGIN PGP ', Line), MaxInt);
+    if not InBlock then
+    begin
+      if Line.StartsWith('-----BEGIN PGP ') and not Line.StartsWith('-----BEGIN PGP SIGNED MESSAGE') then
+      begin
+        InBlock := True;
+        InBody := False;
+        B64 := '';
+        Crc := '';
+      end;
+      Continue;
+    end;
+    if Line.StartsWith('-----END PGP ') then
+    begin
+      InBlock := False;
+      if Crc = '' then
+        Continue;
+      try
+        Data := TNetEncoding.Base64.DecodeStringToBytes(B64);
+        C := TNetEncoding.Base64.DecodeStringToBytes(Crc);
+      except
+        Exit(True);
+      end;
+      if (Length(C) <> 3) or (Crc24(Data) <> (Cardinal(C[0]) shl 16 or Cardinal(C[1]) shl 8 or C[2])) then
+        Exit(True);
+      Continue;
+    end;
+    if not InBody then
+    begin
+      if Line = '' then
+        InBody := True
+      else if Pos(':', Line) = 0 then
+      begin
+        InBody := True;
+        B64 := B64 + Line;
+      end;
+      Continue;
+    end;
+    if Line.StartsWith('=') and (Length(Line) = 5) then
+      Crc := Copy(Line, 2, 4)
+    else
+      B64 := B64 + Line;
   end;
 end;
 

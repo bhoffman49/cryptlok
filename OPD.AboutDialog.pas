@@ -9,6 +9,8 @@ uses
   Vcl.Graphics, Vcl.Imaging.pngimage, Winapi.ShellAPI, OPD.Theme;
 
 procedure ShowAbout(AOwner: TComponent; const AName, AVersion, ADetails: string);
+{ The About window, built but not shown (ShowAbout shows it; tools\AboutShot draws it into a picture) }
+function CreateAboutForm(AOwner: TComponent; const AName, AVersion, ADetails: string): TOPDForm;
 
 implementation
 
@@ -101,7 +103,7 @@ begin
   ShellExecute(0, 'open', 'https://www.level103.com', nil, nil, SW_SHOWNORMAL);
 end;
 
-procedure ShowAbout(AOwner: TComponent; const AName, AVersion, ADetails: string);
+function CreateAboutForm(AOwner: TComponent; const AName, AVersion, ADetails: string): TOPDForm;
 var
   F: TOPDForm;
   P: TShieldPanel;
@@ -110,18 +112,19 @@ var
   B: TButton;
 begin
   F := TOPDForm.CreateNew(AOwner);
+  Result := F;
   try
     F.Caption := 'About ' + AName;
     F.BorderStyle := bsDialog;
     F.Position := poScreenCenter;
     F.ClientWidth := 560;
-    F.ClientHeight := 320;
+    F.ClientHeight := 364;
     F.Font.Name := UiFontName;
     F.Font.Size := 9;
 
     P := TShieldPanel.Create(F);
     P.Parent := F;
-    P.SetBounds(0, 0, 190, 320);
+    P.SetBounds(0, 0, 190, 364);
 
     L := TLabel.Create(F); L.Parent := F; L.SetBounds(212, 20, 330, 32);
     L.Caption := AName; L.Font.Size := 20; L.Font.Style := [fsBold];
@@ -149,12 +152,31 @@ begin
     L.Transparent := False; L.Color := clBtnFace; L.Font.Color := clGrayText;
     L.Caption := 'Free for noncommercial use (PolyForm Noncommercial).';
 
-    M := TMemo.Create(F); M.Parent := F; M.SetBounds(214, 214, 330, 56);
+    { CKT tribute (agreed for 0.5): "in tribute", since nobody knows what became of the group }
+    L := TLabel.Create(F); L.Parent := F; L.SetBounds(214, 212, 330, 36);
+    L.AutoSize := False; L.WordWrap := True;
+    L.Transparent := False; L.Color := clBtnFace; L.Font.Style := [fsItalic];
+    L.Caption := 'In tribute to CKT (Cyber Knights Templar) and Imad R. Faiad, whose CKT builds kept ' +
+      'classic PGP alive.';
+
+    M := TMemo.Create(F); M.Parent := F; M.SetBounds(214, 256, 330, 58);
     M.ReadOnly := True; M.ScrollBars := ssVertical; M.WordWrap := True;
     M.Font.Size := 8; M.Text := ADetails;
 
-    B := TButton.Create(F); B.Parent := F; B.SetBounds(458, 278, 84, 28);
+    B := TButton.Create(F); B.Parent := F; B.SetBounds(458, 324, 84, 28);
     B.Caption := 'OK'; B.ModalResult := mrOk; B.Default := True; B.Cancel := True;
+  except
+    F.Free;
+    raise;
+  end;
+end;
+
+procedure ShowAbout(AOwner: TComponent; const AName, AVersion, ADetails: string);
+var
+  F: TOPDForm;
+begin
+  F := CreateAboutForm(AOwner, AName, AVersion, ADetails);
+  try
     F.ShowModal;
   finally
     F.Free;

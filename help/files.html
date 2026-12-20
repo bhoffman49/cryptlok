@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signature files, Shredder and Explorer - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html" class="here">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Signature files, Shredder and Explorer</h1>
+
+<h2>Signature files</h2>
+<p><span class="ui">Tools &gt; Sign a File...</span> makes a <b>detached signature</b> next to any file:
+<code>name.ext.sig</code>, or a text <code>.asc</code>. Send it along with the file; the recipient can check that the
+file came from you and was not changed. The file itself is not changed or encrypted.</p>
+<p><span class="ui">Tools &gt; Verify a Signature File...</span>, or double-click a <code>.sig</code> file, checks
+the signature against the file and shows who signed it and when.</p>
+
+<h2>Shredder</h2>
+<p><span class="ui">Tools &gt; Shred Files...</span> (or right-click <span class="ui">Shred with CryptLok...</span>)
+overwrites files with random data and then zeros (3 passes by default, up to 49), then deletes them. Links are
+removed without touching what they point to.</p>
+<div class="warn">On SSDs, USB sticks and memory cards, and with the NTFS journal, overwriting a file can't
+guarantee that every old copy is gone: the drive decides where data really goes. For those, keep sensitive files
+encrypted from the start, and use <span class="ui">Wipe Free Space</span> now and then.</div>
+<p><span class="ui">Tools &gt; Wipe Free Space...</span> runs Windows' own <code>cipher /w</code> on a drive, with
+a status window and a Stop button.</p>
+
+<h2 id="explorer">Explorer integration</h2>
+<p><span class="ui">Tools &gt; Explorer Integration...</span> adds right-click entries for the current Windows user:
+<span class="ui">Encrypt with CryptLok...</span> and <span class="ui">Shred with CryptLok...</span> on files and
+folders, <span class="ui">Sign with CryptLok...</span> on files, <span class="ui">Decrypt/Verify with CryptLok</span>
+on <code>.pgp</code>, <code>.gpg</code> and <code>.asc</code> files, and a <code>.sig</code> file type. The window
+shows every registry entry before it changes anything. The installer's "Add CryptLok to Explorer" option does the
+same; uninstalling removes it.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

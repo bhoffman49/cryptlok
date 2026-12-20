@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions and problems - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html" class="here">Questions</a></nav>
+<main>
+<h1>Questions and problems</h1>
+
+<h3>Windows says "Windows protected your PC" when I install CryptLok.</h3>
+<p>The installer is not code-signed. Check the download first: compare its SHA-256 with
+<code>SHA256SUMS.txt</code> from the release page (in PowerShell: <code>Get-FileHash .\CryptLok-Setup-...exe</code>).
+If it matches, click <span class="ui">More info</span>, then <span class="ui">Run anyway</span>.</p>
+
+<h3>"This message is damaged or was tampered with", or "the signature is not valid".</h3>
+<p>The message was changed after it was made: by someone on the way, or by a mail program that rewrapped or
+trimmed it. Even one changed letter is caught. For a signed text you still see the text, in red, so you can compare
+it; don't trust it. Ask the sender for a new copy, sent as an attachment if the mail program keeps changing it.</p>
+
+<h3>"RFC 9580 (v6) keys and GnuPG keys can't be used in the same message."</h3>
+<p>You chose recipients of both kinds, perhaps through a master key. See
+<a href="rfc9580.html">one message, one kind of key</a>.</p>
+
+<h3>The Zip Assistant warns that I won't be able to open my own archive.</h3>
+<p>Your recipients use RFC 9580 keys (or GnuPG keys) and you have no key pair of that kind, so none of your keys can
+be added. Make one with <span class="ui">Keys &gt; New Key Pair...</span>, or go ahead if you don't need to open it.</p>
+
+<h3>Current Window says it can't reach the program.</h3>
+<p>That program runs as administrator, and Windows doesn't let other programs send it keystrokes. Use the Clipboard
+commands there.</p>
+
+<h3>I forgot my passphrase.</h3>
+<p>Nobody can recover it, not even with a backup: the backup holds the same protected key. Make a new key pair and
+use your revocation certificate (if you made one) to tell people the old key is no longer valid.</p>
+
+<h3>Where are my keys?</h3>
+<p>In <code>%USERPROFILE%\.cryptlok</code> (<code>gnupg</code> for GnuPG keys, <code>sequoia</code> for RFC 9580
+keys), unless you moved them with <a href="keymgmt.html">Keyring Location</a>. CryptLok never uses your normal GnuPG
+or Sequoia folders. Uninstalling CryptLok leaves the keys where they are.</p>
+
+<h3>Can I use my old PGP keys?</h3>
+<p>Yes: <span class="ui">File &gt; Import Keys...</span> reads copies of <code>pubring.pkr</code> and
+<code>secring.skr</code>. CryptLok shows the keys first and asks for the passphrase of private keys.</p>
+
+<h3>Does CryptLok send anything over the internet?</h3>
+<p>No. It does not look up keys online or check for updates; the only web pages it opens are the ones you click
+(this guide, the VeraCrypt download page and the website in About).</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clipboard and Current Window - CryptLok User Guide</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="home" href="index.html">CryptLok</a><span class="tag">User Guide</span></header>
+<nav><a href="index.html">Contents</a>
+<a href="keys.html">Keys</a>
+<a href="rfc9580.html">Post-quantum &amp; RFC 9580</a>
+<a href="clipboard.html" class="here">Clipboard</a>
+<a href="zip.html">Zip</a>
+<a href="disk.html">Disk</a>
+<a href="viewer.html">Viewer</a>
+<a href="files.html">Signatures &amp; tools</a>
+<a href="keymgmt.html">Key Management</a>
+<a href="options.html">Options</a>
+<a href="troubleshooting.html">Questions</a></nav>
+<main>
+<h1>Clipboard and Current Window</h1>
+<p class="lead">The tray icon encrypts, signs and decrypts text in any program: a mail, a chat, a web form.</p>
+
+<h2>Clipboard</h2>
+<p>Copy the text (<kbd>Ctrl</kbd>+<kbd>C</kbd>), then right-click the CryptLok tray icon and choose
+<span class="ui">Clipboard</span>:</p>
+<ul>
+  <li><span class="ui">Encrypt</span>: pick the recipients; the encrypted block replaces the text on the clipboard.
+    Paste it into your mail.</li>
+  <li><span class="ui">Sign</span>: signs the text with your key (it stays readable).</li>
+  <li><span class="ui">Encrypt &amp; Sign</span>: both at once.</li>
+  <li><span class="ui">Decrypt &amp; Verify</span>: decrypts a copied message or checks its signature, and shows
+    the result in the Text Viewer. A copied public key opens the Import window instead.</li>
+  <li><span class="ui">Edit...</span> and <span class="ui">Clear</span>: look at or empty the clipboard.</li>
+  <li><span class="ui">Clear decrypted text from clipboard</span>: empties the clipboard a while after you
+    decrypted something onto it (never, or after 30 seconds to 5 minutes).</li>
+</ul>
+<p>The same commands are in <span class="ui">Tools &gt; Clipboard</span> in the main window.</p>
+
+<h2>Current Window</h2>
+<p>As in PGP Desktop: highlight text in the window you are working in, then choose
+<span class="ui">Current Window &gt; Encrypt</span>, <span class="ui">Sign</span>,
+<span class="ui">Encrypt &amp; Sign</span> or <span class="ui">Decrypt &amp; Verify</span> in the tray menu.
+Encrypted or signed text replaces what you highlighted; decrypted text opens in the Text Viewer. Your clipboard is
+put back afterwards (text only: a copied picture or files are not).</p>
+<ul>
+  <li>Tested in Windows 11 Notepad, Chrome (web mail) and Outlook.</li>
+  <li>If nothing is highlighted, CryptLok asks you to highlight the text first.</li>
+  <li>Windows doesn't let CryptLok reach a program that runs as administrator. CryptLok says so; use the Clipboard
+    commands there.</li>
+</ul>
+
+<h2>Passphrases</h2>
+<p>CryptLok asks for your passphrase when you decrypt or sign. It can remember a passphrase that worked for a while:
+see <a href="keymgmt.html#cache">passphrase caching</a>.</p>
+</main>
+<footer>CryptLok 0.5 - OpenPGP Encryption Suite by Level103. Free for noncommercial use
+(PolyForm Noncommercial). Not affiliated with Broadcom, Symantec or the PGP product line.</footer>
+</body>
+</html>
